@@ -1,3 +1,5 @@
+> The current SQL Server schema uses the Tbl prefix for every table. The authoritative definitions are [schema.sql](../../database/schema.sql), with generated models in DevTrack.Database/Generated. The descriptions below document the original logical table names.
+
 # 📘 Core Tables (Simple MSSQL Schema)
 
 ## 1️⃣ Developers

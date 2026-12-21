@@ -1,92 +1,128 @@
-using DevTrack.WebApp.Services;
-using DevTrack.WebApp.Auth;
-using DevTrack.Features.TrainingManagement.Batches;
-using DevTrack.Features.TrainingManagement.Developers;
-using DevTrack.Features.TrainingManagement.Training;
-using DevTrack.Features.TrainingManagement.Dashboard;
+using DevTrack.Shared.Logging;
+using DevTrack.WebApp.Shared.Http;
+using DevTrack.WebApp.Features.Batches;
+using DevTrack.WebApp.Features.Developers;
+using DevTrack.WebApp.Features.Training;
+using DevTrack.WebApp.Features.Dashboard;
+using DevTrack.WebApp.Shared.Auth;
+using DevTrack.WebApp.Features.Auth;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Authorization;
 using Serilog;
 
-var builder = WebApplication.CreateBuilder(args);
+SerilogSetup.Configure("DevTrack.WebApp");
 
-Log.Logger = new LoggerConfiguration()
-    .ReadFrom.Configuration(builder.Configuration)
-    .Enrich.FromLogContext()
-    .WriteTo.Console()
-    .WriteTo.File("logs/webapp-.log", rollingInterval: RollingInterval.Day)
-    .CreateLogger();
+try
+{
+    Log.Information("Main => DevTrack.WebApp starting.");
+    var builder = WebApplication.CreateBuilder(args);
 
-builder.Host.UseSerilog();
+    builder.Host.UseSerilog();
 
-// Add services to the container.
-builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
-    .AddCookie(options =>
+    // Add services to the container.
+    builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+        .AddCookie(options =>
+        {
+            options.LoginPath = "/Account/Login";
+            options.LogoutPath = "/Account/Logout";
+            options.AccessDeniedPath = "/Account/Denied";
+            options.ExpireTimeSpan = TimeSpan.FromHours(8);
+            options.SlidingExpiration = true;
+        });
+
+    builder.Services.AddAuthorization();
+
+    builder.Services.AddControllersWithViews(options =>
     {
-        options.LoginPath = "/Account/Login";
-        options.LogoutPath = "/Account/Logout";
-        options.AccessDeniedPath = "/Account/Denied";
-        options.ExpireTimeSpan = TimeSpan.FromHours(8);
-        options.SlidingExpiration = true;
+        options.Filters.Add(new AuthorizeFilter());
+        options.Filters.Add<PermissionFilter>();
+        options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
     });
 
-builder.Services.AddAuthorization();
+    builder.Services.Configure<Microsoft.AspNetCore.Mvc.Razor.RazorViewEngineOptions>(options =>
+    {
+        options.ViewLocationFormats.Insert(0, "/Features/Batches/Views/{1}/{0}.cshtml");
+        options.ViewLocationFormats.Insert(0, "/Features/Developers/Views/{1}/{0}.cshtml");
+        options.ViewLocationFormats.Insert(0, "/Features/Training/Views/{1}/{0}.cshtml");
+        options.ViewLocationFormats.Insert(0, "/Features/Dashboard/Views/{1}/{0}.cshtml");
+        options.ViewLocationFormats.Insert(0, "/Features/Auth/Views/{1}/{0}.cshtml");
+    });
 
-builder.Services.AddControllersWithViews(options =>
-{
-    options.Filters.Add(new AuthorizeFilter());
-    options.Filters.Add<PermissionFilter>();
-    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
-});
+    builder.Services.AddHttpContextAccessor();
+    builder.Services.AddScoped<LoginApiAction>();
+    builder.Services.AddScoped<MeApiAction>();
+    builder.Services.AddScoped<LogoutApiAction>();
+    builder.Services.AddScoped<CurrentUser>();
+    builder.Services.AddTransient<TokenSendHandler>();
 
-builder.Services.AddHttpContextAccessor();
-builder.Services.AddScoped<AuthApiClient>();
-builder.Services.AddScoped<CurrentUser>();
-builder.Services.AddTransient<TokenSendHandler>();
+    var apiBaseUrl = builder.Configuration["ApiSettings:BaseUrl"] ?? "https://localhost:7267";
 
-var apiBaseUrl = builder.Configuration["ApiSettings:BaseUrl"] ?? "https://localhost:7267";
+    // Register HTTP API clients
+    builder.Services.AddHttpClient(ApiClientBase.ClientName, client =>
+    {
+        client.BaseAddress = new Uri(apiBaseUrl);
+    })
+    .AddHttpMessageHandler<TokenSendHandler>();
 
-// Register HTTP API clients
-builder.Services.AddHttpClient(ApiClientBase.ClientName, client =>
-{
-    client.BaseAddress = new Uri(apiBaseUrl);
-})
-.AddHttpMessageHandler<TokenSendHandler>();
+    builder.Services.AddScoped<IBatchApiClient, BatchApiClient>();
+    builder.Services.AddScoped<IDeveloperApiClient, DeveloperApiClient>();
+    builder.Services.AddScoped<ITrainingApiClient, TrainingApiClient>();
+    builder.Services.AddScoped<IDashboardApiClient, DashboardApiClient>();
 
-builder.Services.AddScoped<IBatchApiClient, BatchApiClient>();
-builder.Services.AddScoped<IDeveloperApiClient, DeveloperApiClient>();
-builder.Services.AddScoped<ITrainingApiClient, TrainingApiClient>();
-builder.Services.AddScoped<IDashboardApiClient, DashboardApiClient>();
+    builder.Services.AddScoped<LoadAttendancePageAction>();
+    builder.Services.AddScoped<LoadScheduleAction>();
+    builder.Services.AddScoped<LoadAttendanceFormAction>();
+    builder.Services.AddScoped<DownloadAttendanceAction>();
+    builder.Services.AddScoped<LoadAssignmentsAction>();
+    builder.Services.AddScoped<DownloadDashboardAction>();
 
-// Feature Services (Api Versions)
-builder.Services.AddScoped<IBatchService, BatchApiService>();
-builder.Services.AddScoped<IDeveloperService, DeveloperApiService>();
-builder.Services.AddScoped<ITrainingService, TrainingApiService>();
-builder.Services.AddScoped<IDashboardService, DashboardApiService>();
+    builder.Services.AddScoped<AuthModuleService>();
+    builder.Services.AddScoped<BatchesModuleService>();
+    builder.Services.AddScoped<GetBatchesApiAction>();
+    builder.Services.AddScoped<CreateBatchApiAction>();
+    builder.Services.AddScoped<UpdateAssignmentsApiAction>();
+    builder.Services.AddScoped<DevelopersModuleService>();
+    builder.Services.AddScoped<GetDevelopersApiAction>();
+    builder.Services.AddScoped<GetDeveloperApiAction>();
+    builder.Services.AddScoped<CreateDeveloperApiAction>();
+    builder.Services.AddScoped<DashboardModuleService>();
+    builder.Services.AddScoped<GetDashboardApiAction>();
+    builder.Services.AddScoped<TrainingModuleService>();
+    builder.Services.AddScoped<MarkAttendanceApiAction>();
 
-var app = builder.Build();
+    var app = builder.Build();
+    app.UseSerilogRequestLogging();
 
 
-// Configure the HTTP request pipeline.
-if (!app.Environment.IsDevelopment())
-{
-    app.UseExceptionHandler("/Home/Error");
-    app.UseHsts();
+    // Configure the HTTP request pipeline.
+    if (!app.Environment.IsDevelopment())
+    {
+        app.UseExceptionHandler("/Home/Error");
+        app.UseHsts();
+    }
+
+    app.UseHttpsRedirection();
+    app.UseStaticFiles();
+
+    app.UseRouting();
+
+    app.UseAuthentication();
+    app.UseAuthorization();
+
+    app.MapControllerRoute(
+        name: "default",
+        pattern: "{controller=Home}/{action=Index}/{id?}");
+
+    app.Run();
+
 }
-
-app.UseHttpsRedirection();
-app.UseStaticFiles();
-
-app.UseRouting();
-
-app.UseAuthentication();
-app.UseAuthorization();
-
-app.MapControllerRoute(
-    name: "default",
-    pattern: "{controller=Home}/{action=Index}/{id?}");
-
-app.Run();
-
-Log.CloseAndFlush();
+catch (Exception exception) when (exception is not OperationCanceledException)
+{
+    Log.Fatal(exception, "Main => DevTrack.WebApp terminated unexpectedly.");
+    throw;
+}
+finally
+{
+    await Log.CloseAndFlushAsync();
+}

@@ -1,30 +1,31 @@
+using DevTrack.Domain.Shared.Auth;
 using DevTrack.Database.Entities;
+using DevTrack.Features.Access.Auth;
+using DevTrack.Shared.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace DevTrack.Domain;
 
-public partial class DatabaseSetup(DevTrackDbContext db, ILogger<DatabaseSetup> logger)
+public class DatabaseSetup(DevTrackDbContext db, ILogger<DatabaseSetup> logger)
 {
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
         try
         {
-            #region Create the database and add missing startup data
+            #region Verify the database and add missing startup data
 
-            await db.Database.EnsureCreatedAsync(cancellationToken);
-            await using var transaction = db.Database.IsRelational()
-                ? await db.Database.BeginTransactionAsync(cancellationToken)
-                : null;
+            if (!await db.Database.CanConnectAsync(cancellationToken))
+            {
+                throw new InvalidOperationException("SQL Server is unavailable. Apply database/schema.sql and database/queries.sql before startup.");
+            }
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
             await AddPermissionsAsync(cancellationToken);
             await AddDefaultUsersAsync(cancellationToken);
             await DbInitializer.InitializeAsync(db, cancellationToken);
 
-            if (transaction is not null)
-            {
-                await transaction.CommitAsync(cancellationToken);
-            }
+            await transaction.CommitAsync(cancellationToken);
 
             logger.LogInformation("InitializeAsync => Database setup completed.");
 
@@ -35,5 +36,77 @@ public partial class DatabaseSetup(DevTrackDbContext db, ILogger<DatabaseSetup> 
             logger.LogError(exception, "InitializeAsync => Database setup failed.");
             throw;
         }
+    }
+
+    private async Task AddPermissionsAsync(CancellationToken cancellationToken)
+    {
+        #region Add missing permission definitions
+
+        var existingNames = await db.TblPermissions.Select(permission => permission.PermissionName)
+            .ToListAsync(cancellationToken);
+
+        foreach (var name in Permissions.All.Except(existingNames))
+        {
+            db.TblPermissions.Add(new TblPermissions { PermissionName = name });
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+
+        #endregion
+    }
+
+    private async Task AddDefaultUsersAsync(CancellationToken cancellationToken)
+    {
+        #region Create the requested accounts without changing existing users
+
+        await AddUserAsync(new LoginRequest("admin", "admin@123"), "Admin", Permissions.All, cancellationToken);
+        string[] staffPermissions =
+        [
+            Permissions.DashboardRead,
+            Permissions.BatchesRead,
+            Permissions.DevelopersRead,
+            Permissions.TrainingRead
+        ];
+        await AddUserAsync(new LoginRequest("staff", "staff@123"), "Staff", staffPermissions, cancellationToken);
+
+        #endregion
+    }
+
+    private async Task AddUserAsync(LoginRequest account, string roleName,
+        string[] permissions, CancellationToken cancellationToken)
+    {
+        #region Add only a missing account and its initial role
+
+        if (await db.TblUsers.AnyAsync(user => user.Username == account.Username, cancellationToken))
+        {
+            return;
+        }
+
+        var role = await db.TblRoles.SingleOrDefaultAsync(role => role.RoleName == roleName, cancellationToken);
+
+        if (role is null)
+        {
+            role = new TblRoles { RoleName = roleName };
+            db.TblRoles.Add(role);
+            await db.SaveChangesAsync(cancellationToken);
+            foreach (var permissionName in permissions)
+            {
+                var permission = await db.TblPermissions.SingleAsync(
+                    permission => permission.PermissionName == permissionName, cancellationToken);
+                db.TblRolePermissions.Add(new TblRolePermissions { RoleId = role.Id, PermissionId = permission.Id });
+            }
+        }
+
+        db.TblUsers.Add(new TblUsers
+        {
+            Username = account.Username,
+            DisplayName = roleName,
+            PasswordHash = PasswordHash.HashPassword(account.Password),
+            RoleId = role.Id,
+            IsActive = true
+        });
+        await db.SaveChangesAsync(cancellationToken);
+
+        #endregion
     }
 }

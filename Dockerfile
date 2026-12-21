@@ -6,7 +6,6 @@ COPY ["global.json", "./"]
 COPY ["DevTrack.Api/DevTrack.Api.csproj", "DevTrack.Api/"]
 COPY ["DevTrack.WebApp/DevTrack.WebApp.csproj", "DevTrack.WebApp/"]
 COPY ["DevTrack.Domain/DevTrack.Domain.csproj", "DevTrack.Domain/"]
-COPY ["DevTrack.Domain.Access/DevTrack.Domain.Access.csproj", "DevTrack.Domain.Access/"]
 COPY ["DevTrack.Models/DevTrack.Models.csproj", "DevTrack.Models/"]
 COPY ["DevTrack.Database/DevTrack.Database.csproj", "DevTrack.Database/"]
 COPY ["DevTrack.Shared/DevTrack.Shared.csproj", "DevTrack.Shared/"]
@@ -44,7 +43,6 @@ RUN chmod +x /app/run.sh
 
 # Default env vars for the combined service
 ENV ASPNETCORE_ENVIRONMENT=Production
-ENV DatabaseProvider=SQLite
 ENV ApiSettings__BaseUrl=http://localhost:5000
 
 EXPOSE 8080

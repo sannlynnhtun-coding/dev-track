@@ -12,6 +12,7 @@ using Microsoft.Extensions.Configuration;
 
 namespace DevTrack.Domain.Tests;
 
+[Collection("SQL Server")]
 public class ApiAuthenticationTests
 {
     [Theory]
@@ -91,7 +92,7 @@ public class ApiAuthenticationTests
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await LoginAsync(client));
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<DevTrackDbContext>();
-        var session = await db.AccessSessions.SingleAsync();
+        var session = await db.TblAccessSessions.SingleAsync();
         session.ExpiresAtUtc = DateTime.UtcNow.AddSeconds(-1);
         await db.SaveChangesAsync();
 
@@ -148,9 +149,9 @@ public class ApiAuthenticationTests
 
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<DevTrackDbContext>();
-        var grants = await db.RolePermissions.Where(grant => grant.Permission.PermissionName == Permissions.BatchesRead)
+        var grants = await db.TblRolePermissions.Where(grant => grant.Permission.PermissionName == Permissions.BatchesRead)
             .ToListAsync();
-        db.RolePermissions.RemoveRange(grants);
+        db.TblRolePermissions.RemoveRange(grants);
         await db.SaveChangesAsync();
 
         var revokedResponse = await client.PostAsJsonAsync("/api/auth/permission-check",
@@ -190,8 +191,8 @@ public class ApiAuthenticationTests
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<DevTrackDbContext>();
-        var user = await db.Users.SingleAsync(user => user.Username == "admin");
-        var staffRole = await db.Roles.SingleAsync(role => role.RoleName == "Staff");
+        var user = await db.TblUsers.SingleAsync(user => user.Username == "admin");
+        var staffRole = await db.TblRoles.SingleAsync(role => role.RoleName == "Staff");
         user.Username = "renamed-user";
         user.DisplayName = "Updated Name";
         user.RoleId = staffRole.Id;
@@ -203,7 +204,7 @@ public class ApiAuthenticationTests
         Assert.Equal("Staff", profile.Role);
         Assert.Contains(Permissions.BatchesRead, profile.Permissions);
         Assert.DoesNotContain(Permissions.BatchesWrite, profile.Permissions);
-        db.RolePermissions.RemoveRange(await db.RolePermissions.Where(grant => grant.RoleId == staffRole.Id).ToListAsync());
+        db.TblRolePermissions.RemoveRange(await db.TblRolePermissions.Where(grant => grant.RoleId == staffRole.Id).ToListAsync());
         await db.SaveChangesAsync();
         profile = await client.GetFromJsonAsync<MeResponse>("/me");
         Assert.Empty(profile!.Permissions);
@@ -224,7 +225,7 @@ public class ApiAuthenticationTests
         var token = await LoginAsync(client);
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<DevTrackDbContext>();
-        var session = await db.AccessSessions.SingleAsync();
+        var session = await db.TblAccessSessions.SingleAsync();
 
         switch (condition)
         {
@@ -238,7 +239,7 @@ public class ApiAuthenticationTests
                 session.IsRevoked = true;
                 break;
             case "disabled":
-                var user = await db.Users.SingleAsync(user => user.Id == session.UserId);
+                var user = await db.TblUsers.SingleAsync(user => user.Id == session.UserId);
                 user.IsActive = false;
                 break;
         }
@@ -292,8 +293,8 @@ public class ApiAuthenticationTests
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/batches")).StatusCode);
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<DevTrackDbContext>();
-        var grants = await db.RolePermissions.Where(x => x.Permission.PermissionName == Permissions.BatchesRead).ToListAsync();
-        db.RolePermissions.RemoveRange(grants);
+        var grants = await db.TblRolePermissions.Where(x => x.Permission.PermissionName == Permissions.BatchesRead).ToListAsync();
+        db.TblRolePermissions.RemoveRange(grants);
         await db.SaveChangesAsync();
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/batches")).StatusCode);
     }
@@ -306,12 +307,12 @@ public class ApiAuthenticationTests
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await LoginAsync(client));
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<DevTrackDbContext>();
-        var role = new AppRole { RoleName = "Reader" };
-        db.Roles.Add(role);
+        var role = new TblRoles { RoleName = "Reader" };
+        db.TblRoles.Add(role);
         await db.SaveChangesAsync();
-        var read = await db.Permissions.SingleAsync(x => x.PermissionName == Permissions.BatchesRead);
-        db.RolePermissions.Add(new() { RoleId = role.Id, PermissionId = read.Id });
-        var user = await db.Users.SingleAsync(x => x.Username == AuthTestSettings.Username);
+        var read = await db.TblPermissions.SingleAsync(x => x.PermissionName == Permissions.BatchesRead);
+        db.TblRolePermissions.Add(new() { RoleId = role.Id, PermissionId = read.Id });
+        var user = await db.TblUsers.SingleAsync(x => x.Username == AuthTestSettings.Username);
         user.RoleId = role.Id;
         await db.SaveChangesAsync();
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/batches")).StatusCode);
@@ -335,7 +336,7 @@ public class ApiAuthenticationTests
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await LoginAsync(client));
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<DevTrackDbContext>();
-        var user = await db.Users.SingleAsync(x => x.Username == AuthTestSettings.Username);
+        var user = await db.TblUsers.SingleAsync(x => x.Username == AuthTestSettings.Username);
         user.IsActive = false;
         await db.SaveChangesAsync();
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/batches")).StatusCode);

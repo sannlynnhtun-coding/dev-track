@@ -1,3 +1,4 @@
+using DevTrack.Domain.Shared.Auth;
 using System.IdentityModel.Tokens.Jwt;
 using Microsoft.IdentityModel.Tokens;
 using System.Security.Cryptography;
@@ -12,27 +13,29 @@ using Microsoft.Extensions.Options;
 
 namespace DevTrack.Domain.Tests;
 
+[Collection("SQL Server")]
 public class SessionServiceTests
 {
     [Fact]
     public async Task CreateAsync_StoresOnlyHashAndIssuesIndependentTokens()
     {
         await using var db = TestDbContextFactory.Create();
+        db.TblUsers.Add(new TblUsers { Id = 1, Username = "session-user", DisplayName = "Session user",
+            PasswordHash = "unused", IsActive = true, Role = new TblRoles { RoleName = "Reader" } });
+        await db.SaveChangesAsync();
         var service = CreateService(db);
         var first = await service.CreateAsync(1);
         var second = await service.CreateAsync(1);
 
-        Assert.True(first.IsSuccess);
-        Assert.True(second.IsSuccess);
-        Assert.NotEqual(first.Data, second.Data);
-        var jwt = new JwtSecurityTokenHandler().ReadJwtToken(first.Data);
+        Assert.NotEqual(first, second);
+        var jwt = new JwtSecurityTokenHandler().ReadJwtToken(first);
         var claim = Assert.Single(jwt.Payload);
         Assert.Equal("sid", claim.Key);
         Assert.Matches("^[A-Za-z0-9_-]{43}$", Assert.IsType<string>(claim.Value));
         Assert.Equal(32, Microsoft.IdentityModel.Tokens.Base64UrlEncoder.DecodeBytes((string)claim.Value).Length);
-        var expectedHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(first.Data!)));
-        var session = await db.AccessSessions.SingleAsync(session => session.TokenHash == expectedHash);
-        Assert.NotEqual(first.Data, session.TokenHash);
+        var expectedHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(first)));
+        var session = await db.TblAccessSessions.SingleAsync(session => session.TokenHash == expectedHash);
+        Assert.NotEqual(first, session.TokenHash);
         Assert.InRange(session.ExpiresAtUtc, DateTime.UtcNow.AddMinutes(24), DateTime.UtcNow.AddMinutes(26));
         Assert.False(session.IsRevoked);
     }
@@ -41,11 +44,11 @@ public class SessionServiceTests
     public async Task ValidateAsync_ResolvesInternalUserIdAndRejectsTampering()
     {
         await using var db = TestDbContextFactory.Create();
-        var user = new AppUser { Username = "private-user", DisplayName = "Private Name", Role = new AppRole { RoleName = "Reader" } };
-        db.Users.Add(user);
+        var user = new TblUsers { PasswordHash = "unused", IsActive = true, Id = 1,  Username = "private-user", DisplayName = "Private Name", Role = new TblRoles { RoleName = "Reader" } };
+        db.TblUsers.Add(user);
         await db.SaveChangesAsync();
         var service = CreateService(db);
-        var token = (await service.CreateAsync(user.Id)).Data!;
+        var token = await service.CreateAsync(user.Id);
         db.ChangeTracker.Clear();
 
         var result = await service.ValidateAsync(token);
@@ -65,12 +68,12 @@ public class SessionServiceTests
     public async Task ValidateAsync_RejectsInvalidSessions(string condition)
     {
         await using var db = TestDbContextFactory.Create();
-        var user = new AppUser { Username = "user", Role = new AppRole { RoleName = "Reader" } };
-        db.Users.Add(user);
+        var user = new TblUsers { DisplayName = "Test user", PasswordHash = "unused", IsActive = true, Id = 1,  Username = "user", Role = new TblRoles { RoleName = "Reader" } };
+        db.TblUsers.Add(user);
         await db.SaveChangesAsync();
         var service = CreateService(db);
-        var token = (await service.CreateAsync(user.Id)).Data!;
-        var session = await db.AccessSessions.SingleAsync();
+        var token = await service.CreateAsync(user.Id);
+        var session = await db.TblAccessSessions.SingleAsync();
         switch (condition)
         {
             case "expired":
@@ -83,7 +86,7 @@ public class SessionServiceTests
                 user.IsActive = false;
                 break;
             case "deleted":
-                db.Users.Remove(user);
+                db.TblUsers.Remove(user);
                 break;
         }
         await db.SaveChangesAsync();
@@ -96,12 +99,12 @@ public class SessionServiceTests
     public async Task RevokeAsync_LeavesOtherSessionsActive()
     {
         await using var db = TestDbContextFactory.Create();
-        var user = new AppUser { Username = "user", Role = new AppRole { RoleName = "Reader" } };
-        db.Users.Add(user);
+        var user = new TblUsers { DisplayName = "Test user", PasswordHash = "unused", IsActive = true, Id = 1,  Username = "user", Role = new TblRoles { RoleName = "Reader" } };
+        db.TblUsers.Add(user);
         await db.SaveChangesAsync();
         var service = CreateService(db);
-        var first = (await service.CreateAsync(user.Id)).Data!;
-        var second = (await service.CreateAsync(user.Id)).Data!;
+        var first = await service.CreateAsync(user.Id);
+        var second = await service.CreateAsync(user.Id);
 
         await service.RevokeAsync(first);
         await service.RevokeAsync(first);
@@ -114,8 +117,11 @@ public class SessionServiceTests
     public async Task ValidateAsync_PropagatesStoreFailureAndCancellation()
     {
         var db = TestDbContextFactory.Create();
+        db.TblUsers.Add(new TblUsers { Id = 1, Username = "session-user", DisplayName = "Session user",
+            PasswordHash = "unused", IsActive = true, Role = new TblRoles { RoleName = "Reader" } });
+        await db.SaveChangesAsync();
         var service = CreateService(db);
-        var token = (await service.CreateAsync(1)).Data!;
+        var token = await service.CreateAsync(1);
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.ValidateAsync(token, cancellation.Token));
@@ -141,18 +147,18 @@ public class SessionServiceTests
     public async Task SessionWorkflows_DoNotLogCredentialsHashesOrProfileData()
     {
         await using var db = TestDbContextFactory.Create();
-        db.Users.Add(new AppUser
-        {
+        db.TblUsers.Add(new TblUsers
+        { PasswordHash = "unused", IsActive = true, Id = 1,
             Username = "private-user",
             DisplayName = "Private Name",
-            Role = new AppRole { RoleName = "Private Role" }
+            Role = new TblRoles { RoleName = "Private Role" }
         });
         await db.SaveChangesAsync();
         var logger = new SessionLogger();
         var service = new SessionService(db,
             Options.Create(new AccessTokenOptions { ExpiresMinutes = 25, SigningKey = AuthTestSettings.SigningKey }), logger);
-        var token = (await service.CreateAsync(1)).Data!;
-        var hash = (await db.AccessSessions.SingleAsync()).TokenHash;
+        var token = await service.CreateAsync(1);
+        var hash = (await db.TblAccessSessions.SingleAsync()).TokenHash;
 
         await service.ValidateAsync(token);
         await service.RevokeAsync(token);
@@ -178,8 +184,8 @@ public class SessionServiceTests
     public async Task ValidateAsync_RejectsInvalidJwtEvenWhenItsHashExists(string condition)
     {
         await using var db = TestDbContextFactory.Create();
-        var user = new AppUser { Username = "user", Role = new AppRole { RoleName = "Reader" } };
-        db.Users.Add(user);
+        var user = new TblUsers { DisplayName = "Test user", PasswordHash = "unused", IsActive = true, Id = 1,  Username = "user", Role = new TblRoles { RoleName = "Reader" } };
+        db.TblUsers.Add(user);
         await db.SaveChangesAsync();
         var payload = new JwtPayload { ["sid"] = Base64UrlEncoder.Encode(RandomNumberGenerator.GetBytes(32)) };
         var key = condition == "wrong-key"
@@ -204,7 +210,7 @@ public class SessionServiceTests
         }
 
         var token = new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(new JwtHeader(credentials), payload));
-        db.AccessSessions.Add(new AccessSession
+        db.TblAccessSessions.Add(new TblAccessSessions
         {
             TokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token))),
             UserId = user.Id,

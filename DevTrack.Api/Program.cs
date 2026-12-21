@@ -1,83 +1,88 @@
+using DevTrack.Shared.Logging;
 using Microsoft.OpenApi;
 using DevTrack.Domain;
 using DevTrack.Database.Entities;
 using DevTrack.Shared.Security;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Data.Sqlite;
+using Serilog;
 
-var builder = WebApplication.CreateBuilder(args);
+SerilogSetup.Configure("DevTrack.Api");
 
-// Add services to the container.
-builder.Services.AddOptions<AccessTokenOptions>()
-    .Bind(builder.Configuration.GetSection(AccessTokenOptions.SectionName))
-    .Validate(options => options.ExpiresMinutes > 0, "AccessToken:ExpiresMinutes must be positive.")
-    .ValidateOnStart();
-
-builder.Services.AddAuthentication(DevTrack.Api.Auth.TokenCheckHandler.SchemeName)
-    .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, DevTrack.Api.Auth.TokenCheckHandler>(
-        DevTrack.Api.Auth.TokenCheckHandler.SchemeName, _ => { });
-
-builder.Services.AddAuthorization();
-builder.Services.AddSingleton<DevTrack.Api.Auth.TokenSetup>();
-
-builder.Services.AddControllers();
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen(options =>
+try
 {
-    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
-    {
-        Type = SecuritySchemeType.Http,
-        Scheme = "bearer",
-        BearerFormat = "JWT",
-        Description = "Paste the accessToken from login. Do not include the Bearer prefix."
-    });
-    options.OperationFilter<DevTrack.Api.Swagger.SwaggerAuth>();
-});
+    Log.Information("Main => DevTrack.Api starting.");
+    var builder = WebApplication.CreateBuilder(args);
+    builder.Host.UseSerilog();
 
-builder.Services.AddDbContext<DevTrackDbContext>(options =>
-{
-    var databaseProvider = builder.Configuration.GetValue<string>("DatabaseProvider") ?? "SQLite";
+    // Add services to the container.
+    builder.Services.AddOptions<AccessTokenOptions>()
+        .Bind(builder.Configuration.GetSection(AccessTokenOptions.SectionName))
+        .Validate(options => options.ExpiresMinutes > 0, "AccessToken:ExpiresMinutes must be positive.")
+        .ValidateOnStart();
 
-    if (databaseProvider.Equals("InMemory", StringComparison.OrdinalIgnoreCase))
-    {
-        options.UseInMemoryDatabase(builder.Configuration["DatabaseName"] ?? "DevTrackDb");
-    }
-    else
-    {
-        var connection = new SqliteConnectionStringBuilder(
-            builder.Configuration.GetConnectionString("DefaultConnection") ?? "Data Source=devtrack.db");
+    builder.Services.AddAuthentication(DevTrack.Api.Shared.Auth.TokenCheckHandler.SchemeName)
+        .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, DevTrack.Api.Shared.Auth.TokenCheckHandler>(
+            DevTrack.Api.Shared.Auth.TokenCheckHandler.SchemeName, _ => { });
 
-        if (connection.DataSource != ":memory:" && !Path.IsPathRooted(connection.DataSource))
+    builder.Services.AddAuthorization();
+    builder.Services.AddSingleton<DevTrack.Api.Shared.Auth.TokenSetup>();
+
+    builder.Services.AddProblemDetails();
+    builder.Services.AddControllers();
+    builder.Services.AddEndpointsApiExplorer();
+    builder.Services.AddSwaggerGen(options =>
+    {
+        options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
         {
-            connection.DataSource = Path.Combine(builder.Environment.ContentRootPath, connection.DataSource);
-        }
+            Type = SecuritySchemeType.Http,
+            Scheme = "bearer",
+            BearerFormat = "JWT",
+            Description = "Paste the accessToken from login. Do not include the Bearer prefix."
+        });
+        options.OperationFilter<DevTrack.Api.Swagger.SwaggerAuth>();
+    });
 
-        options.UseSqlite(connection.ConnectionString);
+    builder.Services.AddDbContext<DevTrackDbContext>(options =>
+    {
+        var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+            ?? throw new InvalidOperationException("Configure ConnectionStrings:DefaultConnection for SQL Server.");
+        options.UseSqlServer(connectionString);
+    });
+
+    // Feature Services
+    builder.Services.AddFeatures();
+
+    var app = builder.Build();
+    app.UseSerilogRequestLogging();
+    app.UseExceptionHandler();
+    await app.Services.GetRequiredService<DevTrack.Api.Shared.Auth.TokenSetup>().InitializeAsync();
+    using (var scope = app.Services.CreateScope())
+    {
+        await scope.ServiceProvider.GetRequiredService<DatabaseSetup>().InitializeAsync();
     }
-});
 
-// Feature Services
-builder.Services.AddFeatures();
+    // Configure the HTTP request pipeline.
+    if (app.Environment.IsDevelopment())
+    {
+        app.UseSwagger();
+        app.UseSwaggerUI();
+    }
 
-var app = builder.Build();
-await app.Services.GetRequiredService<DevTrack.Api.Auth.TokenSetup>().InitializeAsync();
-using (var scope = app.Services.CreateScope())
-{
-    await scope.ServiceProvider.GetRequiredService<DatabaseSetup>().InitializeAsync();
+    app.UseHttpsRedirection();
+
+    app.UseAuthentication();
+    app.UseAuthorization();
+
+    app.MapControllers().RequireAuthorization();
+
+    app.Run();
 }
-
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+catch (Exception exception) when (exception is not OperationCanceledException)
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
+    Log.Fatal(exception, "Main => DevTrack.Api terminated unexpectedly.");
+    throw;
 }
-
-app.UseHttpsRedirection();
-
-app.UseAuthentication();
-app.UseAuthorization();
-
-app.MapControllers().RequireAuthorization();
-
-app.Run();
+finally
+{
+    await Log.CloseAndFlushAsync();
+}

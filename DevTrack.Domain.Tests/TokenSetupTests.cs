@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 
 namespace DevTrack.Domain.Tests;
 
+[Collection("SQL Server")]
 public class TokenSetupTests
 {
     [Theory]

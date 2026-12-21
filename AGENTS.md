@@ -61,7 +61,7 @@ return ProcessRequest(request);
 - Use meaningful exception types and handle expected failures explicitly.
 - Do not expose internal exception details to clients.
 - Log unexpected exceptions with useful context; do not swallow them.
-- Handle unexpected failures at public Domain service boundaries with `try`/`catch`, structured method-prefixed logs, and a safe failure result when the contract returns `Result` or `PagedResult`.
+- Handle unexpected failures at public Domain action boundaries with `try`/`catch`, structured method-prefixed logs, and a safe failure result when the contract returns `Result` or `PagedResult`.
 - Let cancellation propagate. Authentication, permission lookup, and startup seeding failures must be logged and rethrown rather than represented as invalid credentials, empty permissions, or successful initialization.
 
 ### Comments
@@ -155,11 +155,18 @@ Before considering a code change complete:
 - Keep database initialization and seed orchestration in the Domain project. The Database project owns entities and persistence mappings.
 - Use asynchronous Entity Framework operations in initializers and await initialization at startup.
 
-### Authentication sessions and workflow conventions
+### Feature and action architecture
 
-- Follow [rules.md](rules.md) for JWT session token requirements.
-- Apply the global code formatting rules and existing workflow/task pattern to every change.
-- Keep workflows responsible for orchestration, task Result checks, safe logging, and stop/continue decisions; keep task implementations in the operation's `Tasks/` folder.
-- Sign JWTs containing only a random `sid` claim, persist only token hashes, and resolve identity, permissions, and session lifetime on the server.
-
-- Apply SRP, KISS, and YAGNI when extending workflows: private tasks may return ordinary values or `Task` when there is no expected failure to model. Avoid success-only Result wrappers, unreachable failure checks, and helpers that only forward a call.
+- Follow [the development guide](docs/architecture/development-guide.md), based on the supplied [universal architecture reference](docs/architecture/universal-feature-action-reference.md).
+- Organize application code by feature and action. Each business operation has a UI-independent `*Action` class with `ExecuteAsync`, explicit validation, manual mapping, and a Result response. Number action filenames `01_`, `02_`, etc. in user journey order.
+- Keep API controllers, MVC controllers, HTTP clients, and MVC views in their owning `Features/<Feature>/` folder. Controllers translate requests and render results; they contain no SQL or EF queries.
+- Domain owns reusable business actions and startup seeding. Models contains feature-specific transport contracts shared by API and MVC. Each business feature has one `<Feature>ModuleService.cs` front door with an XML workflow summary. Entry points inject the module, which delegates directly to numbered actions without SQL, validation, mapping, or orchestration. API controllers share the Domain feature modules; MVC has its own screen modules. Do not add other service/repository facades or forwarding layers.
+- Keep non-action row/helper/view-model types in the owning feature's `Models/` folder. Transport contracts in DevTrack.Models remain shared between hosts; do not duplicate them.
+- Use EF Core only for simple single-table CRUD. Use parameterized Dapper stored procedures for joins, pagination, reports, aggregates, and complex reads/writes. Keep `DbConnectionFactory` in Domain `Shared/Database`.
+- SQL Server is the database. Tables use the `Tbl` prefix. Apply `database/schema.sql` and `database/queries.sql` before startup.
+- `DevTrack.Database` contains only CLI-generated entities/context and project configuration. Change the schema first, then run `database/scaffold.ps1`; never hand edit `Generated/`.
+- Configure Serilog console and daily rolling file sinks in both hosts. Flush in `finally`. Actions log entry, validation warnings, errors with exceptions, and completion through injected `ILogger<T>`.
+- Share infrastructure only when it has concrete reuse. Keep session signing/validation in Domain `Shared/Auth`, HTTP transport in WebApp `Shared/Http`, and permission/token handlers in each host's `Shared/Auth`.
+- Preserve cancellation and the authentication/session requirements in [rules.md](rules.md). Unexpected authentication, permission, and startup errors must be logged and rethrown.
+- Optional background DB logging is not enabled. Do not add MediatR, fire-and-forget work, or logging endpoints without a concrete requirement.
+- Keep meaningful operations readable and avoid success-only Result wrappers or unreachable failure checks.

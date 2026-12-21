@@ -8,7 +8,8 @@ using Microsoft.EntityFrameworkCore;
 using System.Net;
 using System.Text.RegularExpressions;
 using DevTrack.WebApp;
-using DevTrack.WebApp.Services;
+using DevTrack.WebApp.Shared.Http;
+using DevTrack.WebApp.Features.Dashboard;
 using DevTrack.Features.TrainingManagement.Dashboard;
 using DevTrack.Shared;
 using Microsoft.AspNetCore.Hosting;
@@ -16,6 +17,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace DevTrack.Domain.Tests;
 
+[Collection("SQL Server")]
 public class WebAppAuthenticationTests
 {
     [Fact]
@@ -25,7 +27,7 @@ public class WebAppAuthenticationTests
 
         await using var api = ApiAuthenticationTests.CreateFactory();
         await using var factory = CreateFactory(api).WithWebHostBuilder(builder =>
-            builder.ConfigureServices(services => services.AddScoped<IDashboardService, FailingDashboardService>()));
+            builder.ConfigureServices(services => services.AddScoped<IDashboardApiClient, FailingDashboardService>()));
         var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         await LoginAsync(client);
 
@@ -208,7 +210,7 @@ public class WebAppAuthenticationTests
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/Developers/Create")).StatusCode);
         using var scope = api.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<DevTrackDbContext>();
-        db.RolePermissions.RemoveRange(await db.RolePermissions.Where(x => x.Permission.PermissionName == "developers.write").ToListAsync());
+        db.TblRolePermissions.RemoveRange(await db.TblRolePermissions.Where(x => x.Permission.PermissionName == "developers.write").ToListAsync());
         await db.SaveChangesAsync();
         var response = await client.GetAsync("/Developers/Create");
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
@@ -253,15 +255,15 @@ public class WebAppAuthenticationTests
         Assert.Equal(0, meCalls);
         using var scope = api.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<DevTrackDbContext>();
-        var user = await db.Users.SingleAsync(user => user.Username == "admin");
-        var staffRole = await db.Roles.SingleAsync(role => role.RoleName == "Staff");
+        var user = await db.TblUsers.SingleAsync(user => user.Username == "admin");
+        var staffRole = await db.TblRoles.SingleAsync(role => role.RoleName == "Staff");
         user.DisplayName = "<script>current name</script>";
         user.RoleId = staffRole.Id;
-        var developerGrant = await db.RolePermissions.SingleAsync(grant => grant.RoleId == staffRole.Id
+        var developerGrant = await db.TblRolePermissions.SingleAsync(grant => grant.RoleId == staffRole.Id
             && grant.Permission.PermissionName == DevTrack.Shared.Security.Permissions.DevelopersRead);
-        db.RolePermissions.Remove(developerGrant);
+        db.TblRolePermissions.Remove(developerGrant);
         await db.SaveChangesAsync();
-        var sessionHash = (await db.AccessSessions.SingleAsync()).TokenHash;
+        var sessionHash = (await db.TblAccessSessions.SingleAsync()).TokenHash;
 
         var firstPage = await client.GetStringAsync("/");
 
@@ -275,9 +277,9 @@ public class WebAppAuthenticationTests
         Assert.Contains("href=\"/Attendance\"", firstPage);
 
         user.DisplayName = "Updated Current Name";
-        var writePermission = await db.Permissions.SingleAsync(permission =>
+        var writePermission = await db.TblPermissions.SingleAsync(permission =>
             permission.PermissionName == DevTrack.Shared.Security.Permissions.BatchesWrite);
-        db.RolePermissions.Add(new AppRolePermission { RoleId = staffRole.Id, PermissionId = writePermission.Id });
+        db.TblRolePermissions.Add(new TblRolePermissions { RoleId = staffRole.Id, PermissionId = writePermission.Id });
         await db.SaveChangesAsync();
 
         var secondPage = await client.GetStringAsync("/");
@@ -286,7 +288,7 @@ public class WebAppAuthenticationTests
         Assert.Equal(0, permissionCheckCalls);
         Assert.Contains("Updated Current Name", secondPage);
         Assert.Contains("href=\"/Batches/Create\"", secondPage);
-        Assert.Equal(sessionHash, (await db.AccessSessions.SingleAsync()).TokenHash);
+        Assert.Equal(sessionHash, (await db.TblAccessSessions.SingleAsync()).TokenHash);
     }
 
     [Fact]
@@ -298,7 +300,7 @@ public class WebAppAuthenticationTests
         await LoginAsync(client);
         using var scope = api.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<DevTrackDbContext>();
-        (await db.Users.SingleAsync(user => user.Username == "admin")).IsActive = false;
+        (await db.TblUsers.SingleAsync(user => user.Username == "admin")).IsActive = false;
         await db.SaveChangesAsync();
 
         using var response = await client.GetAsync("/");
@@ -350,17 +352,17 @@ public class WebAppAuthenticationTests
         return WebUtility.HtmlDecode(match.Groups[1].Value);
     }
 
-    private sealed class FailingDashboardService : IDashboardService
+    private sealed class FailingDashboardService : IDashboardApiClient
     {
         #region Provide a failure to the rendered page
 
-        public async Task<Result<DashboardResponse>> GetDashboardDataAsync()
+        public async Task<Result<DashboardResponse>> GetDashboardDataAsync(CancellationToken cancellationToken = default)
         {
             return await Task.FromResult(Result<DashboardResponse>.Failure(
                 "Unable to load dashboard totals. <script>alert('unsafe')</script>"));
         }
 
-        public Task<Result<List<BatchSummaryModel>>> GetDashboardReportAsync()
+        public Task<Result<List<BatchSummaryModel>>> GetDashboardReportAsync(CancellationToken cancellationToken = default)
         {
             throw new InvalidOperationException("Opening the dashboard must not generate a report.");
         }

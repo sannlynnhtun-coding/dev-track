@@ -2,6 +2,7 @@ using DevTrack.Database.Entities;
 
 namespace DevTrack.Domain.Tests;
 
+[Collection("SQL Server")]
 public class DbInitializerTests
 {
     [Fact]
@@ -12,16 +13,16 @@ public class DbInitializerTests
         await DbInitializer.InitializeAsync(context);
         await DbInitializer.InitializeAsync(context);
 
-        Assert.Equal(8, context.Developers.Count());
-        Assert.Equal(2, context.Batches.Count());
-        Assert.Equal(8, context.BatchDevelopers.Count());
-        Assert.Equal(11, context.TrainingCalendars.Count());
-        Assert.Equal(12, context.AttendanceRecords.Count());
-        Assert.Equal(2, context.LeaveRecords.Count());
-        Assert.Equal(3, context.AssignmentSubmissions.Count());
-        var developerIds = context.Developers.Select(developer => developer.Id).ToHashSet();
-        var batchIds = context.Batches.Select(batch => batch.Id).ToHashSet();
-        Assert.All(context.BatchDevelopers, assignment =>
+        Assert.Equal(8, context.TblDevelopers.Count());
+        Assert.Equal(2, context.TblBatches.Count());
+        Assert.Equal(8, context.TblBatchDevelopers.Count());
+        Assert.Equal(11, context.TblTrainingCalendar.Count());
+        Assert.Equal(12, context.TblAttendanceRecords.Count());
+        Assert.Equal(2, context.TblLeaveRecords.Count());
+        Assert.Equal(3, context.TblAssignmentSubmissions.Count());
+        var developerIds = context.TblDevelopers.Select(developer => developer.Id).ToHashSet();
+        var batchIds = context.TblBatches.Select(batch => batch.Id).ToHashSet();
+        Assert.All(context.TblBatchDevelopers, assignment =>
         {
             Assert.Contains(assignment.DeveloperId, developerIds);
             Assert.Contains(assignment.BatchId, batchIds);
@@ -32,13 +33,13 @@ public class DbInitializerTests
     public async Task InitializeAsync_PreservesExistingData()
     {
         using var context = TestDbContextFactory.Create();
-        context.Developers.Add(new Developer { FullName = "Existing developer" });
+        context.TblDevelopers.Add(new TblDevelopers { FullName = "Existing developer" });
         await context.SaveChangesAsync();
 
         await DbInitializer.InitializeAsync(context);
 
-        Assert.Equal("Existing developer", Assert.Single(context.Developers).FullName);
-        Assert.Empty(context.Batches);
-        Assert.Empty(context.AttendanceRecords);
+        Assert.Equal("Existing developer", Assert.Single(context.TblDevelopers).FullName);
+        Assert.Empty(context.TblBatches);
+        Assert.Empty(context.TblAttendanceRecords);
     }
 }

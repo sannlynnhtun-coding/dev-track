@@ -9,7 +9,7 @@ internal static class AuthTestSettings
 
     public static IReadOnlyDictionary<string, string?> ApiConfiguration => new Dictionary<string, string?>
     {
-        ["DatabaseProvider"] = "InMemory",
+        ["ConnectionStrings:DefaultConnection"] = TestDbContextFactory.CreateDatabase(),
         ["AccessToken:ExpiresMinutes"] = "480",
         ["AccessToken:SigningKey"] = SigningKey
     };

@@ -6,6 +6,7 @@ using DevTrack.Shared;
 
 namespace DevTrack.Domain.Tests;
 
+[Collection("SQL Server")]
 public class AttendanceSummaryRegressionTests
 {
     [Theory]
@@ -20,17 +21,17 @@ public class AttendanceSummaryRegressionTests
     {
         using var db = TestDbContextFactory.Create();
         var startDate = new DateOnly(2026, 5, 1);
-        db.Batches.Add(new Batch { Id = 1, BatchName = "Batch", StartDate = startDate, MinAttendancePercent = minAttendancePercent });
-        db.Developers.AddRange(
-            new Developer { Id = 1, FullName = "Alpha" },
-            new Developer { Id = 2, FullName = "Beta" });
-        db.BatchDevelopers.AddRange(
-            new BatchDeveloper { BatchId = 1, DeveloperId = 1 },
-            new BatchDeveloper { BatchId = 1, DeveloperId = 2 });
+        db.TblBatches.Add(new TblBatches { Id = 1, BatchName = "Batch", StartDate = startDate, MinAttendancePercent = minAttendancePercent });
+        db.TblDevelopers.AddRange(
+            new TblDevelopers { Id = 1, FullName = "Alpha" },
+            new TblDevelopers { Id = 2, FullName = "Beta" });
+        db.TblBatchDevelopers.AddRange(
+            new TblBatchDevelopers { BatchId = 1, DeveloperId = 1 },
+            new TblBatchDevelopers { BatchId = 1, DeveloperId = 2 });
 
         for (var day = 0; day < totalClasses; day++)
         {
-            db.TrainingCalendars.Add(new TrainingCalendar
+            db.TblTrainingCalendar.Add(new TblTrainingCalendar
             {
                 BatchId = 1, TrainingDate = startDate.AddDays(day),
                 DayType = "Class Day", IsAttendanceRequired = true
@@ -41,7 +42,7 @@ public class AttendanceSummaryRegressionTests
             .Concat(["Absent", "Leave", "Late"]).ToArray();
         for (var day = 0; day < statuses.Length; day++)
         {
-            db.AttendanceRecords.Add(new AttendanceRecord
+            db.TblAttendanceRecords.Add(new TblAttendanceRecords
             {
                 BatchId = 1, DeveloperId = 1,
                 TrainingDate = startDate.AddDays(day), Status = statuses[day]
@@ -49,10 +50,10 @@ public class AttendanceSummaryRegressionTests
         }
 
         await db.SaveChangesAsync();
-        var trainingService = new TrainingService(db, NullLogger<TrainingService>.Instance);
+        var trainingService = new TrainingActions(db, NullLogger<TrainingActions>.Instance);
         var paged = await trainingService.GetAttendanceSummaryAsync(1, new PaginationRequest());
         var full = await trainingService.GetFullAttendanceSummaryAsync(1);
-        var detail = await new DeveloperService(db, NullLogger<DeveloperService>.Instance).GetDeveloperByIdAsync(1);
+        var detail = await new DeveloperActions(db, NullLogger<DeveloperActions>.Instance).GetDeveloperByIdAsync(1);
 
         Assert.NotNull(full.Data);
         Assert.NotNull(detail.Data?.Attendance);

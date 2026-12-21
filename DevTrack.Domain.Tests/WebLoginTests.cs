@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 using DevTrack.Database.Entities;
 using DevTrack.Features.Access.Auth;
 using DevTrack.WebApp;
-using DevTrack.WebApp.Services;
+using DevTrack.WebApp.Shared.Http;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -19,6 +19,7 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace DevTrack.Domain.Tests;
 
+[Collection("SQL Server")]
 public class WebLoginTests
 {
     [Theory]
@@ -35,8 +36,7 @@ public class WebLoginTests
                 builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
                     new Dictionary<string, string?>
                     {
-                        ["DatabaseProvider"] = "SQLite",
-                        ["ConnectionStrings:DefaultConnection"] = $"Data Source={databasePath};Pooling=False"
+                                                ["ConnectionStrings:DefaultConnection"] = TestDbContextFactory.CreateDatabase()
                     })));
             var counter = new RequestCounter(api.Server.CreateHandler());
             await using var web = new WebApplicationFactory<WebAppAssemblyMarker>().WithWebHostBuilder(builder =>
@@ -89,7 +89,7 @@ public class WebLoginTests
 
             using var scope = api.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<DevTrackDbContext>();
-            var originalBatchCount = await db.Batches.CountAsync();
+            var originalBatchCount = await db.TblBatches.CountAsync();
             var callsBeforeWrite = counter.MeCalls;
             using var write = await client.PostAsync("/Batches/Create", new FormUrlEncodedContent(
                 new Dictionary<string, string>
@@ -102,7 +102,7 @@ public class WebLoginTests
                 }));
             Assert.Equal(HttpStatusCode.Redirect, write.StatusCode);
             Assert.Contains(canWrite ? "/Batches" : "/Account/Denied", write.Headers.Location!.OriginalString);
-            Assert.Equal(originalBatchCount + (canWrite ? 1 : 0), await db.Batches.CountAsync());
+            Assert.Equal(originalBatchCount + (canWrite ? 1 : 0), await db.TblBatches.CountAsync());
             Assert.Equal(callsBeforeWrite + 1, counter.MeCalls);
 
             #endregion
@@ -119,7 +119,7 @@ public class WebLoginTests
             Assert.Contains(logout.Headers.GetValues("Set-Cookie"), value =>
                 value.StartsWith(".AspNetCore.Cookies=;", StringComparison.Ordinal));
             var tokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
-            Assert.True(await db.AccessSessions.AnyAsync(session => session.TokenHash == tokenHash && session.IsRevoked));
+            Assert.True(await db.TblAccessSessions.AnyAsync(session => session.TokenHash == tokenHash && session.IsRevoked));
 
             var callsAfterLogout = counter.MeCalls;
             using var signedOutPage = await client.GetAsync("/Batches");

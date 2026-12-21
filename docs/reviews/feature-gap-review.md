@@ -1,3 +1,5 @@
+> Historical review from before the feature/action and SQL Server migration. File paths and implementation findings below describe that earlier revision. See the current [architecture guide](../architecture/development-guide.md).
+
 # DevTrack Feature Gap Review
 
 **Source of truth:** [User stories](../requirements/user-stories.md)
