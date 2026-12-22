@@ -1,6 +1,8 @@
-# SQL Server persistence
+# Local database
 
-Run from the repository root with SQL Server and `sqlcmd` installed:
+The application uses Microsoft.EntityFrameworkCore.Sqlite and a local SQLite file compatible with Turso import. There is no hosted account, token, network database, or native Turso engine dependency. SQLite does not support stored procedures; feature actions use parameterized Dapper SQL and explicit transactions.
+
+Run from the repository root:
 
 ```powershell
 ./database/setup.ps1
@@ -8,26 +10,42 @@ dotnet run --project DevTrack.Api
 dotnet run --project DevTrack.WebApp
 ```
 
-Setup creates `DevTrackDevelopment` on the local default SQL Server instance using Windows authentication. It applies the idempotent table script and the `CREATE OR ALTER` procedures. It does not reset data. Startup seeds missing accounts and sample training data through Domain; it does not create or modify the schema.
+Setup copies `devtrack.seed.db` to `DevTrack.Api/Data/devtrack.db` only when missing. API startup can do this itself. Existing runtime data is preserved. `-DatabasePath` selects another copy location; configure API `ConnectionStrings:DefaultConnection` to match. Paths in API connection strings are relative to the API content root unless absolute. Both development and production defaults point to `Data/devtrack.db`. Startup initialization and missing-data seeding belong to Domain.
 
-For another server/database, pass `-Server` and `-DatabaseName` to setup, then configure `ConnectionStrings:DefaultConnection` for the API. Production connections must use a trusted server certificate; the local development example trusts the local certificate. Supply credentials through environment configuration or user secrets.
+## Portable snapshot
 
-All current tables use the `Tbl` prefix. `schema.sql` defines the database schema. `queries.sql` owns paged lists, joins, reports, permission/profile reads, session lookup, and transactional attendance/assignment writes. Apply both scripts before starting the API. The scripts do not import existing SQLite files or rename historical SQL Server tables. Keep those databases intact and plan a separate data import if they contain data you need.
+`devtrack.seed.db` contains all 69 rows from the existing `DevTrackDevelopment` database: 8 developers, 2 batches, 8 roster entries, 11 calendar entries, 12 attendance records, 3 submissions, 2 leaves, 2 users, 2 roles, 7 permissions, 11 grants, and 1 hash-only session. IDs and values are preserved. Username, role, and permission names use `NOCASE` collation to retain case-insensitive ASCII identity lookup and uniqueness. The original SQL Server database was read only during export and remains intact.
+
+The snapshot includes development credentials as password hashes and one session hash; no raw token or signing key is included. The default accounts are documented in the root README. It is development data, not a production database. Old sessions cannot authenticate with a newly generated signing key.
+
+The file uses WAL mode and was checkpointed before inclusion in Git. Only this intentional snapshot is tracked. Runtime copies, WAL/SHM files, logs, and signing keys stay ignored. To back up a running runtime database, use SQLite's online backup API rather than copying just its main file while writes are active. Python's standard library can produce a consistent backup:
+
+```python
+import sqlite3
+with sqlite3.connect('DevTrack.Api/Data/devtrack.db') as source:
+    with sqlite3.connect('devtrack-backup.db') as destination:
+        source.backup(destination)
+```
+
+Verify a backup with `PRAGMA integrity_check` (must return `ok`) and `PRAGMA foreign_key_check` (must return no rows). The included snapshot passed both checks, and every exported table was compared to its source. Uploading the snapshot in Git shares the populated local database; no Turso Cloud database was created. A future hosted deployment requires a separate account and import.
 
 ## Database-first changes
 
-Change the database schema first, update `schema.sql` for new environments, then regenerate:
+Tables use the `Tbl` prefix. `schema.sql` defines the SQLite schema. Embedded query files live in `DevTrack.Domain/Features/<Feature>/Sql/`; the shared query loader supplies them to parameterized Dapper commands. Attendance and roster actions validate and write inside explicit transactions. EF handles simple single-table CRUD and transactional batch/calendar creation.
+
+Change the schema in a development database first, update `schema.sql` and the portable snapshot for new environments, then regenerate:
 
 ```powershell
-$env:DEVTRACK_CONNECTION_STRING = 'Server=.;Database=DevTrackDevelopment;Integrated Security=True;TrustServerCertificate=True'
+# Defaults to the checked-in snapshot; optionally target your own local database.
+$env:DEVTRACK_CONNECTION_STRING = 'Data Source=D:\path\to\devtrack.db'
 ./database/scaffold.ps1
 dotnet build DevTrack.slnx
 ```
 
-The repository pins EF CLI 10.0.11 in `dotnet-tools.json`. `DevTrack.Database/Generated` contains only CLI output. Never hand edit its entities or context, or put application services in that library. The scaffold command deliberately excludes connection configuration from generated code.
+EF CLI 10.0.11 is pinned in `.config/dotnet-tools.json`. `DevTrack.Database/Generated` contains only CLI output; never edit its entities or context by hand. Scaffolding excludes connection configuration. Existing runtime databases require an explicit schema migration; startup does not alter them or call EnsureCreated.
 
-`legacy/` contains historical scripts for the former unprefixed SQL Server schema. They are reference material and are not executed by setup.
+Historical SQL Server DDL and stored procedures are archived under `legacy/sqlserver/` and are not executed by setup or startup.
 
 ## Tests
 
-`dotnet test DevTrack.slnx` uses isolated SQL Server databases named `DevTrackTest_<random>`. Set `DEVTRACK_TEST_SQL` to a SQL Server connection string when the local default instance is unavailable. The test login needs permission to create/drop test databases. Test databases are dropped when the shared test collection finishes. Tests run the actual stored procedures; scenario fixtures use sequence defaults in place of identity columns to permit explicit test IDs. Production identity behavior is checked separately.
+`dotnet test DevTrack.slnx` creates isolated `DevTrackTest_<random>.db` files under the temporary directory using the production schema. It executes actual queries and transactions without an external server. Files and sidecars are removed when the shared test collection finishes. A first-startup test also verifies snapshot copying and preservation of subsequent runtime changes.

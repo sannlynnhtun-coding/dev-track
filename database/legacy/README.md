@@ -19,3 +19,5 @@ See the [project README](../../README.md) for current SQLite setup.
 ## Sample data
 
 [Seed/data.sql](Seed/data.sql) inserts sample training data after schema setup. Review it before running against an existing database; it uses explicit IDs and is intended for sample data setup.
+
+`sqlserver/` preserves the previous prefixed-table schema and stored procedures. Current persistence uses the local SQLite schema and feature-local SQL resources. These archived scripts are not executed.

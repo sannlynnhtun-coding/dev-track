@@ -1,10 +1,10 @@
 # DevTrack
 
-DevTrack manages training batches, developers, calendars, attendance, and reports with .NET 10, ASP.NET Core MVC, a Web API, and SQL Server.
+DevTrack manages training batches, developers, calendars, attendance, and reports with .NET 10, ASP.NET Core MVC, a Web API, and a local SQLite database compatible with Turso import.
 
 ## Run locally
 
-Install the .NET 10 SDK, SQL Server, and `sqlcmd`. From the repository root:
+Install the .NET 10 SDK. From the repository root:
 
 ```powershell
 ./database/setup.ps1
@@ -13,20 +13,24 @@ dotnet run --project DevTrack.Api
 dotnet run --project DevTrack.WebApp
 ```
 
-Setup creates `DevTrackDevelopment` on the local default SQL Server instance with Windows authentication. Development configuration uses that database. Production configuration defaults to `DevTrack`; supply `ConnectionStrings:DefaultConnection` for your deployment. Set the MVC `ApiSettings:BaseUrl` to the API's URL when changing ports.
+Setup copies the populated [development snapshot](database/devtrack.seed.db) to `DevTrack.Api/Data/devtrack.db`. API startup also creates this copy when missing. Both preserve an existing runtime file. No database server, Turso account, or auth token is needed. This uses Microsoft.EntityFrameworkCore.Sqlite with a portable SQLite file; it does not run the native Turso engine or connect to Turso Cloud.
 
-Startup adds missing `admin` / `admin@123` and `staff` / `staff@123` accounts. Admin has full access; staff has read access. Restarting preserves passwords, status, roles, and grants. Domain also seeds sample training data into an empty training database. Apply the schema and procedures before startup; the API does not create or migrate tables.
+The snapshot contains all 69 rows migrated from the existing development database across 12 tables, preserving IDs, account hashes, training data, and the hash-only session record. Source data is unchanged. Runtime changes stay in the ignored local database; the Git snapshot is a fixed development copy. See [database instructions](database/README.md) for verification and backups.
+
+Development accounts are `admin` / `admin@123` and `staff` / `staff@123`. Admin has full access; staff has read access. Domain startup adds missing accounts and sample data, preserving existing passwords, account status, roles, and grants. For deployments, provision your own data and credentials rather than exposing the development snapshot.
+
+`ConnectionStrings:DefaultConnection` defaults to `Data Source=Data/devtrack.db;Foreign Keys=True;Default Timeout=30`, resolved relative to the API content root. Set MVC `ApiSettings:BaseUrl` to the API URL when changing ports.
 
 ## Architecture
 
 - `DevTrack.Domain/Features/<Feature>/0X_*Action.cs` contains one UI-independent business operation per class, exposed through its feature ModuleService with an XML flow summary, with manual validation, mapping, structured logs, and Results.
 - API controllers and MVC controllers/views are organized under their host's `Features/<Feature>/` folder. MVC calls the API through feature-local HTTP clients. Its authentication API calls also use separate actions.
 - `DevTrack.Models` shares feature-specific requests and responses between API and MVC. `DevTrack.Shared` owns Result, pagination, and constants.
-- `DevTrack.Database/Generated` contains only EF CLI-generated context and `Tbl*` entities. Schema/procedure scripts and scaffolding tooling live in `database/`.
-- EF handles simple single-table CRUD. Dapper stored procedures handle joins, pagination, aggregates, reports, permissions, and complex writes. Attendance and roster writes are transactional.
+- `DevTrack.Database/Generated` contains only EF CLI-generated context and `Tbl*` entities. Schema scripts and scaffolding tooling live in `database/`.
+- EF handles simple single-table CRUD. Parameterized Dapper SQL handles joins, pagination, aggregates, reports, permissions, and complex writes. Attendance and roster writes are transactional.
 - Both hosts write Serilog console and daily rolling file logs under `logs/`, flushing on shutdown. Credentials and session secrets are excluded.
 
-See the [architecture guide](docs/architecture/development-guide.md), [database setup/scaffolding](database/README.md), and [documentation index](docs/README.md). The supplied [universal reference](docs/architecture/universal-feature-action-reference.md) is retained for context. Existing SQLite files and historical SQL Server tables are preserved; setup does not import their data.
+See the [architecture guide](docs/architecture/development-guide.md), [database setup/scaffolding](database/README.md), and [documentation index](docs/README.md). The supplied [universal reference](docs/architecture/universal-feature-action-reference.md) is retained as historical guidance; the latest local-database requirement overrides its SQL Server and stored-procedure requirements. Historical SQL Server scripts remain in `database/legacy/`.
 
 ## Authentication
 
@@ -38,7 +42,7 @@ MVC retains the original access token inside its encrypted authentication cookie
 
 `POST /api/auth/logout` revokes the authenticated session; MVC revokes it before clearing its cookie. Role/grant changes and disabled users take effect on existing sessions. `/health` is public and reports API availability. In Development, use `/swagger` to log in and paste the returned token into Authorize without the Bearer prefix.
 
-Permissions: `dashboard.read`, `batches.read`, `batches.write`, `developers.read`, `developers.write`, `training.read`, and `training.write`. Attendance screens also load batches and require `batches.read`. Manage users, roles, and grants in SQL Server; no management UI is included.
+Permissions: `dashboard.read`, `batches.read`, `batches.write`, `developers.read`, `developers.write`, `training.read`, and `training.write`. Attendance screens also load batches and require `batches.read`. Manage users, roles, and grants in the local database; no management UI is included.
 
 ## Verify
 
@@ -47,8 +51,8 @@ dotnet build DevTrack.slnx
 dotnet test DevTrack.slnx
 ```
 
-Tests run the real stored procedures in isolated SQL Server databases. Set `DEVTRACK_TEST_SQL` to a different test server connection if needed; the test login must be allowed to create/drop test databases. The suite covers MVC/API authentication, live grants, startup preservation, workflows, attendance calculations, and transactional writes.
+Tests run the production SQLite schema and SQL queries in isolated temporary files, then clean them up. The suite covers MVC/API authentication, current grants, startup preservation, actions, attendance calculations, concurrency, and transactional rollback. No external database server is needed.
 
 ## Containers
 
-The Docker image runs API and MVC. Provision SQL Server separately and apply `database/schema.sql` and `database/queries.sql`. Set `ConnectionStrings__DefaultConnection` to that server, and persist `AccessToken__KeyFile` or configure `AccessToken__SigningKey`. The MVC API URL defaults to the API process inside the container. Logs are written under logs/ in the working directory.
+The Docker image runs API and MVC and publishes the development snapshot with the API. Persist `/app/api/Data` for database changes and persist `AccessToken__KeyFile` or configure `AccessToken__SigningKey`. Set `ConnectionStrings__DefaultConnection` when using a different mounted database path. The MVC API URL defaults to the API process inside the container. Logs are written under `logs/` in the working directory.

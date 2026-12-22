@@ -1,4 +1,4 @@
-> The current SQL Server schema uses the Tbl prefix for every table. The authoritative definitions are [schema.sql](../../database/schema.sql), with generated models in DevTrack.Database/Generated. The descriptions below document the original logical table names.
+> The current local SQLite schema uses the Tbl prefix for every table. The authoritative definitions are [schema.sql](../../database/schema.sql), with generated models in DevTrack.Database/Generated. The descriptions below are historical SQL Server examples of the original logical table names. Use the linked SQLite schema for current executable DDL.
 
 # 📘 Core Tables (Simple MSSQL Schema)
 

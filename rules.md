@@ -28,15 +28,15 @@ Follow [the feature/action architecture guide](docs/architecture/development-gui
 
 ## Database startup
 
-- SQL Server is the database. Apply the scripts in `database/` before startup. Keep missing-account seeding in Domain `DatabaseSetup`; startup must not use EnsureCreated or alter the schema.
-- Keep Database code CLI-generated. Use EF Core for simple single-table CRUD and Dapper stored procedures for joins, paging, aggregates, reports, and complex operations.
+- Use the local SQLite database configured by `ConnectionStrings:DefaultConnection`. Domain startup copies the development snapshot into a missing runtime database. Keep missing-account seeding in Domain `DatabaseSetup`; startup must not use EnsureCreated or alter the schema.
+- Keep Database code CLI-generated. Use EF Core for simple single-table CRUD and Dapper SQL queries for joins, paging, aggregates, reports, and complex operations.
 - Startup adds the requested admin and staff accounts only when missing. Never reset existing password hashes, account status, roles, or permission changes on restart.
-- Use isolated SQL Server databases in integration tests. Keep database files and runtime logs out of Git.
+- Use isolated SQLite files in integration tests. Keep runtime databases and logs out of Git; only the intentional development snapshot is tracked.
 
 ## JWT signing key
 
 - Keep signing keys separate from session records. Startup creates a random local `devtrack.key` when no Base64 `AccessToken:SigningKey` is configured.
-- Never commit or log signing keys. Keep the local key file across restarts; containers must persist the key file or configure a stable external key independently of SQL Server.
+- Never commit or log signing keys. Keep the local key file across restarts; containers must persist the key file or configure a stable external key independently of the database.
 
 ## Web current user
 
