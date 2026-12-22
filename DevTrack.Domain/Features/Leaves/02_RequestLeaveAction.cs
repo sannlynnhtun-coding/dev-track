@@ -1,6 +1,5 @@
 using Dapper;
 using DevTrack.Domain.Shared.Database;
-using DevTrack.Features.TrainingManagement.Leaves;
 using DevTrack.Shared;
 using Microsoft.Extensions.Logging;
 
@@ -22,7 +21,7 @@ public sealed class RequestLeaveAction(DbConnectionFactory connections, ILogger<
             await connection.OpenAsync(cancellationToken);
             await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
             var eligible = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
-                "SELECT EXISTS(SELECT 1 FROM TblBatchDevelopers bd JOIN TblTrainingCalendar c ON c.BatchId=bd.BatchId WHERE bd.BatchId=@BatchId AND bd.DeveloperId=@DeveloperId AND c.TrainingDate=@LeaveDate AND c.IsAttendanceRequired=1);",
+                DatabaseQueries.Get("CanRequestLeave"),
                 request, transaction, cancellationToken: cancellationToken));
             var duplicate = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
                 "SELECT EXISTS(SELECT 1 FROM TblLeaveRecords WHERE BatchId=@BatchId AND DeveloperId=@DeveloperId AND LeaveDate=@LeaveDate);",

@@ -17,13 +17,16 @@ public sealed class CalendarActionTests
     {
         await using var db = TestDbContextFactory.Create();
         var date = new DateOnly(2026, 5, 1);
-        db.TblBatches.Add(new TblBatches { Id=1, BatchName="Calendar", StartDate=date, EndDate=date });
-        db.TblTrainingCalendar.Add(new TblTrainingCalendar { Id=1, BatchId=1, TrainingDate=date, DayType="Class Day", IsAttendanceRequired=true });
+        db.TblBatches.Add(new TblBatches { Id = 1, BatchName = "Calendar", StartDate = date, EndDate = date });
+        db.TblTrainingCalendar.Add(new TblTrainingCalendar { Id = 1, BatchId = 1, TrainingDate = date, DayType = "Class Day", IsAttendanceRequired = true });
         await db.SaveChangesAsync();
         var action = new UpdateCalendarDayAction(new DbConnectionFactory(db), NullLogger<UpdateCalendarDayAction>.Instance);
         var result = await action.ExecuteAsync(new CalendarDayRequest
         {
-            Id=1, DayType=type, AssignmentTitle="Exercise", AssignmentDueDate=date.AddDays(1)
+            Id = 1,
+            DayType = type,
+            AssignmentTitle = "Exercise",
+            AssignmentDueDate = date.AddDays(1)
         });
         Assert.True(result.IsSuccess, result.Message);
         var day = await db.TblTrainingCalendar.AsNoTracking().SingleAsync();
@@ -36,18 +39,18 @@ public sealed class CalendarActionTests
     {
         await using var db = TestDbContextFactory.Create();
         var date = new DateOnly(2026, 5, 1);
-        db.TblBatches.Add(new TblBatches { Id=1, BatchName="Calendar", StartDate=date, EndDate=date });
-        db.TblDevelopers.Add(new TblDevelopers { Id=1, FullName="Developer" });
-        db.TblTrainingCalendar.Add(new TblTrainingCalendar { Id=1, BatchId=1, TrainingDate=date, DayType="Class Day", IsAttendanceRequired=true });
-        db.TblAttendanceRecords.Add(new TblAttendanceRecords { BatchId=1, DeveloperId=1, TrainingDate=date, Status="Present" });
+        db.TblBatches.Add(new TblBatches { Id = 1, BatchName = "Calendar", StartDate = date, EndDate = date });
+        db.TblDevelopers.Add(new TblDevelopers { Id = 1, FullName = "Developer" });
+        db.TblTrainingCalendar.Add(new TblTrainingCalendar { Id = 1, BatchId = 1, TrainingDate = date, DayType = "Class Day", IsAttendanceRequired = true });
+        db.TblAttendanceRecords.Add(new TblAttendanceRecords { BatchId = 1, DeveloperId = 1, TrainingDate = date, Status = "Present" });
         await db.SaveChangesAsync();
         var action = new UpdateCalendarDayAction(new DbConnectionFactory(db), NullLogger<UpdateCalendarDayAction>.Instance);
-        Assert.True((await action.ExecuteAsync(new CalendarDayRequest { Id=1, DayType="Holiday" })).IsFailure);
-        Assert.True((await action.ExecuteAsync(new CalendarDayRequest { Id=1, DayType="Assignment Day", AssignmentTitle="Missing due date" })).IsFailure);
+        Assert.True((await action.ExecuteAsync(new CalendarDayRequest { Id = 1, DayType = "Holiday" })).IsFailure);
+        Assert.True((await action.ExecuteAsync(new CalendarDayRequest { Id = 1, DayType = "Assignment Day", AssignmentTitle = "Missing due date" })).IsFailure);
         Assert.Equal("Class Day", (await db.TblTrainingCalendar.AsNoTracking().SingleAsync()).DayType);
         Assert.Single(await db.TblAttendanceRecords.ToListAsync());
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => action.ExecuteAsync(new CalendarDayRequest { Id=1 }, cancellation.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => action.ExecuteAsync(new CalendarDayRequest { Id = 1 }, cancellation.Token));
     }
 }

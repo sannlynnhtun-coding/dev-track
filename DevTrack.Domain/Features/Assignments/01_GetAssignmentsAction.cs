@@ -1,6 +1,5 @@
 using Dapper;
 using DevTrack.Domain.Shared.Database;
-using DevTrack.Features.TrainingManagement.Assignments;
 using DevTrack.Shared;
 using Microsoft.Extensions.Logging;
 
@@ -23,11 +22,13 @@ public sealed class GetAssignmentsAction(DbConnectionFactory connections, ILogge
             }).ToList();
             var developers = (await results.ReadAsync<DevTrack.Features.TrainingManagement.Training.DeveloperOption>()).ToList();
             var dates = (await results.ReadAsync<DevTrack.Features.TrainingManagement.Training.TrainingDateOption>()).ToList();
+            logger.LogInformation("ExecuteAsync => Assignments data loaded.");
             return Result<AssignmentPage>.Success(new AssignmentPage { BatchId=batchId, Items=items, Developers=developers, Dates=dates });
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             logger.LogError(exception, "ExecuteAsync => GetAssignments failed.");
+            logger.LogInformation("ExecuteAsync => Assignments data loaded.");
             return Result<AssignmentPage>.Failure("Unable to complete the operation. Please try again.");
         }
     }

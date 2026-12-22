@@ -1,6 +1,5 @@
 using Dapper;
 using DevTrack.Domain.Shared.Database;
-using DevTrack.Features.TrainingManagement.Calendar;
 using DevTrack.Shared;
 using Microsoft.Extensions.Logging;
 
@@ -33,7 +32,7 @@ public sealed class UpdateCalendarDayAction(DbConnectionFactory connections, ILo
             }
             var isRequired = request.DayType is "Class Day" or "Replacement Day";
             var recorded = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
-                "SELECT (SELECT COUNT(*) FROM TblAttendanceRecords WHERE BatchId=@BatchId AND TrainingDate=@Date) + (SELECT COUNT(*) FROM TblLeaveRecords WHERE BatchId=@BatchId AND LeaveDate=@Date);",
+                DatabaseQueries.Get("GetRecordedCalendarWork"),
                 new { day.BatchId, Date = day.TrainingDate }, transaction, cancellationToken: cancellationToken));
             var submissions = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
                 "SELECT COUNT(*) FROM TblAssignmentSubmissions WHERE BatchId=@BatchId AND TrainingDate=@Date;",
@@ -44,7 +43,7 @@ public sealed class UpdateCalendarDayAction(DbConnectionFactory connections, ILo
                 return Result.Failure("This date has attendance, leave, or submissions. Preserve its class eligibility and assigned work.");
             }
             await connection.ExecuteAsync(new CommandDefinition(
-                "UPDATE TblTrainingCalendar SET DayType=@DayType, IsAttendanceRequired=@IsRequired, AssignmentTitle=@AssignmentTitle, AssignmentDueDate=@AssignmentDueDate, Remark=@Remark WHERE Id=@Id;",
+                DatabaseQueries.Get("SaveCalendarDay"),
                 new { request.Id, request.DayType, IsRequired = isRequired, request.AssignmentTitle, request.AssignmentDueDate, request.Remark },
                 transaction, cancellationToken: cancellationToken));
             await transaction.CommitAsync(cancellationToken);

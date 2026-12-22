@@ -11,7 +11,10 @@ public sealed class CalendarController(CalendarModuleService module) : Controlle
     public async Task<IActionResult> EditAsync(int id, CancellationToken cancellationToken)
     {
         var result = await module.GetCalendarDayAsync(id, cancellationToken);
-        if (result.IsFailure) return NotFound();
+        if (result.IsFailure)
+        {
+            return NotFound();
+        }
         var day = result.Data!;
         ViewBag.Date = day.TrainingDate;
         return View(new CalendarDayRequest { Id=day.Id, DayType=day.DayType, AssignmentTitle=day.AssignmentTitle,

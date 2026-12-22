@@ -1,5 +1,4 @@
 using DevTrack.Shared;
-using DevTrack.Features.TrainingManagement.Assignments;
 
 namespace DevTrack.Features.TrainingManagement.Assignments;
 

@@ -1,5 +1,4 @@
 using DevTrack.Shared;
-using DevTrack.Features.TrainingManagement.Calendar;
 
 namespace DevTrack.Features.TrainingManagement.Calendar;
 

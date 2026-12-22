@@ -1,6 +1,5 @@
 using Dapper;
 using DevTrack.Domain.Shared.Database;
-using DevTrack.Features.TrainingManagement.Administration;
 using DevTrack.Shared;
 using Microsoft.Extensions.Logging;
 
@@ -19,6 +18,7 @@ public sealed class GetAdministrationAction(DbConnectionFactory connections, ILo
             var roles = (await results.ReadAsync<DevTrack.Database.Entities.TblRoles>()).ToList();
             var permissions = (await results.ReadAsync<DevTrack.Database.Entities.TblPermissions>()).ToList();
             var grants = (await results.ReadAsync<DevTrack.Database.Entities.TblRolePermissions>()).ToList();
+            logger.LogInformation("ExecuteAsync => Administration data loaded.");
             return Result<AdministrationPage>.Success(new AdministrationPage
             {
                 Users=users.Select(user=>new UserResponse { Id=user.Id, Username=user.Username, DisplayName=user.DisplayName, RoleId=user.RoleId, IsActive=user.IsActive }).ToList(),
@@ -29,6 +29,7 @@ public sealed class GetAdministrationAction(DbConnectionFactory connections, ILo
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             logger.LogError(exception, "ExecuteAsync => GetAdministration failed.");
+            logger.LogInformation("ExecuteAsync => Administration data loaded.");
             return Result<AdministrationPage>.Failure("Unable to complete the operation. Please try again.");
         }
     }

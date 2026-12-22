@@ -22,7 +22,10 @@ public sealed class LeavesController(LeavesModuleService module) : ControllerBas
     [HttpPost("review"), Permission(Permissions.LeavesReview)]
     public async Task<IActionResult> ReviewAsync(LeaveReviewRequest request, CancellationToken cancellationToken)
     {
-        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var reviewerId)) return Unauthorized();
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var reviewerId))
+        {
+            return Unauthorized();
+        }
         return Ok(await module.ReviewLeaveAsync(request, reviewerId, cancellationToken));
     }
 }

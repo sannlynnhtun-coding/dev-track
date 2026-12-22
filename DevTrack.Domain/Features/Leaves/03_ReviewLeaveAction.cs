@@ -1,6 +1,5 @@
 using Dapper;
 using DevTrack.Domain.Shared.Database;
-using DevTrack.Features.TrainingManagement.Leaves;
 using DevTrack.Shared;
 using Microsoft.Extensions.Logging;
 
@@ -22,7 +21,7 @@ public sealed class ReviewLeaveAction(DbConnectionFactory connections, ILogger<R
             await connection.OpenAsync(cancellationToken);
             await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
             var reviewer = await connection.QuerySingleOrDefaultAsync<string>(new CommandDefinition(
-                "SELECT u.Username FROM TblUsers u WHERE u.Id=@ReviewerId AND u.IsActive=1 AND EXISTS(SELECT 1 FROM TblRolePermissions rp JOIN TblPermissions p ON p.Id=rp.PermissionId WHERE rp.RoleId=u.RoleId AND p.PermissionName='leaves.review');",
+                DatabaseQueries.Get("GetLeaveReviewer"),
                 new { ReviewerId=reviewerId }, transaction, cancellationToken: cancellationToken));
             var leave = await connection.QuerySingleOrDefaultAsync<DevTrack.Database.Entities.TblLeaveRecords>(new CommandDefinition(
                 "SELECT * FROM TblLeaveRecords WHERE Id=@Id AND Status='Pending';", new { request.Id }, transaction, cancellationToken: cancellationToken));
@@ -36,10 +35,10 @@ public sealed class ReviewLeaveAction(DbConnectionFactory connections, ILogger<R
                 var quota = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
                     "SELECT COALESCE(MonthlyLeaveAllowed,2) FROM TblBatches WHERE Id=@BatchId;", new { leave.BatchId }, transaction, cancellationToken: cancellationToken));
                 var used = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
-                    "SELECT COUNT(*) FROM TblLeaveRecords WHERE BatchId=@BatchId AND DeveloperId=@DeveloperId AND Status='Approved' AND substr(LeaveDate,1,7)=@Month;",
+                    DatabaseQueries.Get("CountMonthlyLeave"),
                     new { leave.BatchId, leave.DeveloperId, Month=leave.LeaveDate.ToString("yyyy-MM") }, transaction, cancellationToken: cancellationToken));
                 var eligible = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
-                    "SELECT EXISTS(SELECT 1 FROM TblBatchDevelopers bd JOIN TblTrainingCalendar c ON c.BatchId=bd.BatchId WHERE bd.BatchId=@BatchId AND bd.DeveloperId=@DeveloperId AND c.TrainingDate=@Date AND c.IsAttendanceRequired=1);",
+                    DatabaseQueries.Get("IsLeaveEligible"),
                     new { leave.BatchId, leave.DeveloperId, Date=leave.LeaveDate }, transaction, cancellationToken: cancellationToken));
                 if (!eligible || used >= quota)
                 {

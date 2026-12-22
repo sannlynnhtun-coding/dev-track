@@ -1,6 +1,5 @@
 using Dapper;
 using DevTrack.Domain.Shared.Database;
-using DevTrack.Features.TrainingManagement.Calendar;
 using DevTrack.Shared;
 using Microsoft.Extensions.Logging;
 
@@ -21,6 +20,7 @@ public sealed class GetCalendarDayAction(DbConnectionFactory connections, ILogge
                 logger.LogWarning("ExecuteAsync => Calendar day not found.");
                 return Result<CalendarDayResponse>.Failure("Calendar day not found.");
             }
+            logger.LogInformation("ExecuteAsync => Calendar day loaded.");
             return Result<CalendarDayResponse>.Success(new CalendarDayResponse
             {
                 Id = day.Id, BatchId = day.BatchId, TrainingDate = day.TrainingDate, DayType = day.DayType,

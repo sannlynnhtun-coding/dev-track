@@ -1,6 +1,5 @@
 using Dapper;
 using DevTrack.Domain.Shared.Database;
-using DevTrack.Features.TrainingManagement.Administration;
 using DevTrack.Shared;
 using Microsoft.Extensions.Logging;
 
