@@ -86,6 +86,18 @@ public sealed class AdministrationApiTests
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health")).StatusCode);
     }
 
+    [Fact]
+    public async Task Readiness_MissingDatabaseDoesNotCreateAnEmptyRuntimeFile()
+    {
+        var path=Path.Combine(Path.GetTempPath(),$"devtrack-missing-{Guid.NewGuid():N}.db");
+        var options=new DbContextOptionsBuilder<DevTrackDbContext>().UseSqlite($"Data Source={path}").Options;
+        await using var db=new DevTrackDbContext(options);
+        var action=new DevTrack.Features.Health.CheckReadinessAction(new DevTrack.Domain.Shared.Database.DbConnectionFactory(db),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<DevTrack.Features.Health.CheckReadinessAction>.Instance);
+        Assert.True((await action.ExecuteAsync()).IsFailure);
+        Assert.False(File.Exists(path));
+    }
+
     private static async Task SignInAsync(HttpClient client, string username, string password)
     {
         client.DefaultRequestHeaders.Authorization = null;

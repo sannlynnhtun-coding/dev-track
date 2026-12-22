@@ -47,6 +47,10 @@ try
         options.ViewLocationFormats.Insert(0, "/Features/Training/Views/{1}/{0}.cshtml");
         options.ViewLocationFormats.Insert(0, "/Features/Dashboard/Views/{1}/{0}.cshtml");
         options.ViewLocationFormats.Insert(0, "/Features/Auth/Views/{1}/{0}.cshtml");
+        options.ViewLocationFormats.Insert(0, "/Features/Calendar/Views/{1}/{0}.cshtml");
+        options.ViewLocationFormats.Insert(0, "/Features/Assignments/Views/{1}/{0}.cshtml");
+        options.ViewLocationFormats.Insert(0, "/Features/Leaves/Views/{1}/{0}.cshtml");
+        options.ViewLocationFormats.Insert(0, "/Features/Administration/Views/{1}/{0}.cshtml");
     });
 
     builder.Services.AddHttpContextAccessor();
