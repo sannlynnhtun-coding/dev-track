@@ -378,3 +378,5 @@ devtrack.key
 
 # Portable development snapshot; runtime database files remain ignored.
 !database/devtrack.seed.db
+
+__pycache__/

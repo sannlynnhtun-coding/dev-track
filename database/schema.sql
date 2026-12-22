@@ -115,3 +115,5 @@ CREATE TABLE IF NOT EXISTS TblAccessSessions (
 CREATE UNIQUE INDEX IF NOT EXISTS IX_AttendanceRecords_BatchId_TrainingDate_DeveloperId ON TblAttendanceRecords (BatchId, TrainingDate, DeveloperId);
 
 CREATE INDEX IF NOT EXISTS IX_TblAccessSessions_ExpiresAtUtc ON TblAccessSessions (ExpiresAtUtc);
+
+PRAGMA user_version=1;

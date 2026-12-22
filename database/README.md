@@ -49,3 +49,19 @@ Historical SQL Server DDL and stored procedures are archived under `legacy/sqlse
 ## Tests
 
 `dotnet test DevTrack.slnx` creates isolated `DevTrackTest_<random>.db` files under the temporary directory using the production schema. It executes actual queries and transactions without an external server. Files and sidecars are removed when the shared test collection finishes. A first-startup test also verifies snapshot copying and preservation of subsequent runtime changes.
+
+## Versioned upgrades and recovery
+
+Python 3 is required only for these maintenance commands. Stop API processes before upgrading or restoring. Startup never applies schema changes.
+
+```powershell
+python database/manage.py verify DevTrack.Api/Data/devtrack.db
+python database/manage.py backup DevTrack.Api/Data/devtrack.db backups/devtrack.db
+python database/manage.py upgrade DevTrack.Api/Data/devtrack.db
+python database/manage.py restore backups/devtrack.db restored/devtrack.db
+# To replace a stopped runtime database deliberately:
+python database/manage.py restore backups/devtrack.db DevTrack.Api/Data/devtrack.db --replace
+python -m unittest discover -s database -p test_manage.py -v
+```
+
+Upgrades apply contiguous numbered scripts in one transaction and record `PRAGMA user_version`. Newer unsupported schemas are rejected. A consistent safety backup is created before an upgrade or replacement restore. Backup destinations must be new files. Integrity and foreign keys are verified; signing keys remain independent and must be backed up separately. Keep backups outside public directories and Git.
