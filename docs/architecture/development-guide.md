@@ -37,7 +37,7 @@ Use EF for simple CRUD in one table. Use parameterized Dapper `CommandDefinition
 
 Batch creation writes the batch and its calendar in an explicit transaction, using separate single-table EF operations. Attendance and roster replacement use explicit SQLite write transactions. Attendance validates the date, class-day eligibility, statuses, and exact roster before writing; concurrent requests serialize before checking the calendar and roster. Expected rejection messages remain Results. SQL errors become safe action failures, while cancellation propagates. Developer reports aggregate counts and select the ten latest attendance records in SQL. Query rows are mapped explicitly into response models. The shared attendance calculator in Domain Shared/Attendance preserves the previous rounding and eligibility rules for summaries and developer details.
 
-Database entities are generated, never edited. Change schema first and re-scaffold with the pinned EF CLI. SQL scripts and operational tooling live in `database/`, outside the generated-only library. The snapshot was imported from the existing development database, preserving all 69 rows, IDs, and values. Existing runtime files are never overwritten. Feature SQL files are embedded resources under each feature's `Sql/` directory. Microsoft.EntityFrameworkCore.Sqlite runs the local database; no hosted Turso service or auth token is required.
+Database entities are generated, never edited. Change schema first and re-scaffold with the pinned EF CLI. SQL scripts and operational tooling live in `database/`, outside the generated-only library. The snapshot was imported from the existing development database, preserving all 69 original rows and adding the default permission/grant records for new workflows. Existing runtime files are never overwritten. Feature SQL files are embedded resources under each feature's `Sql/` directory. Microsoft.EntityFrameworkCore.Sqlite runs the local database; no hosted Turso service or auth token is required.
 
 ## Validation, mapping, and logs
 
@@ -50,3 +50,9 @@ Authentication remains server-backed: signed JWTs have only a random sid; persis
 ## Verification
 
 Run `dotnet build DevTrack.slnx` and `dotnet test DevTrack.slnx`. Tests use isolated SQLite files and execute the production schema, queries, and transactions. Preserve existing response contracts, session privacy, MVC route/view discovery, failure precedence, transaction rollback, and attendance calculations. Review the diff and avoid manual changes to CLI output.
+
+## Workflow extensions
+
+Calendar, Assignments, Leaves, and Administration each have Domain and MVC modules with numbered actions. Calendar writes preserve existing records. Submission reviews and leave decisions use dedicated permissions. Leave approval serializes quota checks and writes in one transaction. Administration rechecks the actor's current grant inside write transactions, protects the last administrator, and revokes sessions on password reset or disablement.
+
+Schema version 2 is required. Apply explicit numbered migrations with `database/manage.py upgrade` while the API is stopped; startup only verifies the version and seeds missing data. `/ready` checks database access and schema compatibility; `/health` remains a process liveness endpoint.

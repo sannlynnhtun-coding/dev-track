@@ -6,15 +6,15 @@ Run from the repository root:
 
 ```powershell
 ./database/setup.ps1
-dotnet run --project DevTrack.Api
-dotnet run --project DevTrack.WebApp
+dotnet run --project DevTrack.Api --launch-profile https
+dotnet run --project DevTrack.WebApp --launch-profile https
 ```
 
 Setup copies `devtrack.seed.db` to `DevTrack.Api/Data/devtrack.db` only when missing. API startup can do this itself. Existing runtime data is preserved. `-DatabasePath` selects another copy location; configure API `ConnectionStrings:DefaultConnection` to match. Paths in API connection strings are relative to the API content root unless absolute. Both development and production defaults point to `Data/devtrack.db`. Startup initialization and missing-data seeding belong to Domain.
 
 ## Portable snapshot
 
-`devtrack.seed.db` contains all 69 rows from the existing `DevTrackDevelopment` database: 8 developers, 2 batches, 8 roster entries, 11 calendar entries, 12 attendance records, 3 submissions, 2 leaves, 2 users, 2 roles, 7 permissions, 11 grants, and 1 hash-only session. IDs and values are preserved. Username, role, and permission names use `NOCASE` collation to retain case-insensitive ASCII identity lookup and uniqueness. The original SQL Server database was read only during export and remains intact.
+`devtrack.seed.db` contains 81 rows, preserving all 69 original rows from `DevTrackDevelopment` and adding 12 permission/grant records for the new workflows: 8 developers, 2 batches, 8 roster entries, 11 calendar entries, 12 attendance records, 3 submissions, 2 leaves, 2 users, 2 roles, 12 permissions, 18 grants, and 1 hash-only session. Original IDs and values are preserved; migrated leave gains an explicit approval status. Username, role, and permission names use `NOCASE` collation to retain case-insensitive ASCII identity lookup and uniqueness. The original SQL Server database was read only during export and remains intact.
 
 The snapshot includes development credentials as password hashes and one session hash; no raw token or signing key is included. The default accounts are documented in the root README. It is development data, not a production database. Old sessions cannot authenticate with a newly generated signing key.
 
@@ -65,3 +65,7 @@ python -m unittest discover -s database -p test_manage.py -v
 ```
 
 Upgrades apply contiguous numbered scripts in one transaction and record `PRAGMA user_version`. Newer unsupported schemas are rejected. A consistent safety backup is created before an upgrade or replacement restore. Backup destinations must be new files. Integrity and foreign keys are verified; signing keys remain independent and must be backed up separately. Keep backups outside public directories and Git.
+
+Current schema version is **2**. Migration 001 records the original baseline; migration 002 adds submission text, leave status/decision notes, and uniqueness constraints. It marks legacy decided leave as approved without changing its existing reviewer or timestamps. Startup rejects an outdated or future schema instead of altering it. Resolve any duplicate historical submissions/leave records explicitly if a uniqueness upgrade fails; the transaction and original data are preserved.
+
+Default permission provisioning stays in Domain. Newly introduced permissions receive their initial Admin grants; staff receive assignment-recording and leave-request grants once when those permissions are first introduced. Removed grants are not recreated on subsequent restarts.

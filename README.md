@@ -4,7 +4,7 @@ A training management application for organizing developer cohorts, planning cla
 
 DevTrack combines an ASP.NET Core MVC interface with a separate Web API and a feature/action Domain library. It runs on .NET 10 with a populated local SQLite database compatible with Turso import.
 
-[Getting started](#getting-started) · [Architecture](#architecture) · [Training workflow](#training-workflow) · [Suggested next steps](#suggested-next-steps) · [Documentation](#documentation)
+[Getting started](#getting-started) · [Architecture](#architecture) · [Training workflow](#training-workflow) · [Completed roadmap](#completed-roadmap) · [Documentation](#documentation)
 
 ## What the application does
 
@@ -13,11 +13,12 @@ DevTrack combines an ASP.NET Core MVC interface with a separate Web API and a fe
 | Dashboard | Batch and developer totals, active batches, overall attendance, recent batches, attendance trends, and CSV reporting |
 | Batches | Create batches, generate calendars from selected weekdays, view batch details, and manage developer rosters |
 | Developers | Create and browse developer profiles; review a developer's latest batch and attendance history |
-| Training | Browse schedules, select class dates, record bulk attendance, review summaries, and export attendance to CSV |
-| Access control | Admin and staff accounts, server-enforced permissions, session revocation, and current-user profile retrieval |
-| Operations | Public API health endpoint, development Swagger UI, structured console logs, and daily rolling log files |
+| Training | Edit calendars, record bulk attendance, review summaries, and export attendance to CSV |
+| Assignments and leave | Record submissions, score and review work, request leave, and approve or reject requests within monthly limits |
+| Access control | User/role administration, server-enforced permissions, session revocation, and current-user profile retrieval |
+| Operations | Public liveness and database readiness endpoints, development Swagger UI, structured console logs, and daily rolling log files |
 
-The main experience supports training administrators and mentors. Staff accounts have read access. Assignment submissions and leave records exist in the database, but submission, approval, and developer self-service workflows are not implemented.
+The main experience supports training administrators and mentors. Staff can read training data and record submissions and leave requests for rostered developers. Admins review work, decide leave requests, and manage access. A developer self-service portal is not included.
 
 ## Getting started
 
@@ -26,6 +27,7 @@ The main experience supports training administrators and mentors. Staff accounts
 - .NET 10 SDK compatible with [global.json](global.json), which pins SDK `10.0.404` with `latestFeature` roll-forward.
 - A trusted ASP.NET Core development certificate for the HTTPS launch profiles.
 - PowerShell if using the optional database setup and scaffolding scripts.
+- Python 3 for explicit schema upgrades, backup/restore commands, and database-tool tests.
 
 No SQL Server installation, hosted Turso account, or database auth token is required. Persistence uses `Microsoft.EntityFrameworkCore.Sqlite`; the application does not run the native Turso engine or connect to Turso Cloud.
 
@@ -59,6 +61,8 @@ dotnet run --project DevTrack.WebApp --launch-profile https
 | API Swagger UI | https://localhost:7267/swagger |
 | API health check | https://localhost:7267/health |
 
+Existing runtime databases must be upgraded with the API stopped: `python database/manage.py upgrade DevTrack.Api/Data/devtrack.db`. New databases copied from the supplied snapshot already use schema version 2.
+
 These addresses come from the checked-in HTTPS launch profiles. MVC's configured API base URL matches the API profile. When changing API ports or schemes, also update `ApiSettings:BaseUrl` in MVC configuration.
 
 ### Development accounts
@@ -66,7 +70,7 @@ These addresses come from the checked-in HTTPS launch profiles. MVC's configured
 | Username | Password | Initial access |
 | --- | --- | --- |
 | `admin` | `admin@123` | Read and write access to all implemented features |
-| `staff` | `staff@123` | Dashboard, batch, developer, and training read access |
+| `staff` | `staff@123` | Training read access, submission recording, and leave requests |
 
 These are development accounts. Provision deployment credentials separately. Startup creates missing accounts and sample records while preserving existing passwords, account status, roles, and permission changes.
 
@@ -138,7 +142,18 @@ flowchart TD
 4. **Review progress.** Batch summaries calculate attendance against required calendar days. Developer details show the latest assigned batch and recent attendance. Existing attendance records are updated without replacing their IDs or creation timestamps.
 5. **Export results.** Download batch attendance and dashboard reports as CSV for review outside the application.
 
-Attendance percentage uses `Present / required class days × 100`; `Late` is recorded separately and does not count as present. Displayed percentages use the shared rounding logic, while eligibility uses the unrounded value and the configured batch threshold. The dashboard's overall rate uses present marks divided by recorded attendance rows, so it has a different denominator from batch summaries.
+Attendance percentage uses `Present / required class days × 100`; `Late` is recorded separately and does not count as present. Displayed percentages use the shared rounding logic, while eligibility uses the unrounded value and the configured batch threshold. Per-batch dashboard averages use present marks for the current roster on required class dates, divided by all required roster/date slots; unmarked slots count as zero. The overall dashboard rate uses present marks divided by recorded attendance rows, so its denominator differs.
+
+## Assignments, leave, and administration
+
+Open a batch schedule to reach **Edit calendar**, **Assignments**, and **Leave requests**. Admins can open **Administration** from the main navigation.
+
+- **Calendar:** class and replacement days require attendance. Holidays, close days, and assignment-only days do not. Assignment titles and due dates must be supplied together; due dates cannot precede the calendar date. Existing attendance/leave records prevent conversion to a non-class day, and submissions protect the assigned title.
+- **Submissions:** staff record text or references of up to 4,000 characters for a rostered developer on a required class date with assigned work. Pending submissions can be updated; reviewed submissions cannot be replaced. Admins record scores from 0 to 100 and feedback. Binary file uploads are not included.
+- **Leave:** staff record one request per developer, batch, and required class date. Requests start pending. Admins approve or reject them once; only approved requests count toward that developer's batch-specific limit for the calendar month. Concurrent approvals cannot exceed the limit. Decisions record the server-resolved reviewer and do not rewrite attendance marks.
+- **Access:** admins create users and roles, set grants, reset passwords, and disable accounts. Changes cannot remove the last active administrator. Password resets and disabling revoke existing sessions; role changes affect current sessions through live permission lookup. Password hashes and session hashes never appear in administration responses.
+
+Startup provisions newly introduced default permissions once, without restoring previously removed grants on later restarts. Existing approved leave is preserved by the schema upgrade.
 
 ## Authentication and authorization
 
@@ -177,16 +192,17 @@ Logout revokes the API session before MVC clears its cookie. Disabled users and 
 | `POST /api/auth/permission-check` | Evaluate requested permissions without returning the grant list |
 | `POST /api/auth/logout` | Revoke the authenticated session |
 | `GET /health` | Report API availability without authentication |
+| `GET /ready` | Check database access and schema compatibility; return 503 when unavailable |
 
-Feature endpoints are grouped under `/api/batches`, `/api/developers`, `/api/training`, and `/api/dashboard`. Use Swagger in Development to inspect their contracts. Paste the login response's token into **Authorize** without the `Bearer` prefix.
+Feature endpoints are grouped under `/api/batches`, `/api/developers`, `/api/training`, `/api/dashboard`, `/api/calendar`, `/api/assignments`, `/api/leaves`, and `/api/administration`. Use Swagger in Development to inspect their contracts. Paste the login response's token into **Authorize** without the `Bearer` prefix.
 
-Permissions are `dashboard.read`, `batches.read`, `batches.write`, `developers.read`, `developers.write`, `training.read`, and `training.write`. Attendance screens also load batches and require `batches.read`. User, role, and grant administration currently requires direct database management.
+Permissions are `dashboard.read`, `batches.read`, `batches.write`, `developers.read`, `developers.write`, `training.read`, and `training.write`. Attendance screens also load batches and require `batches.read`. Additional grants are `assignments.record`, `assignments.review`, `leaves.request`, `leaves.review`, and `administration.manage`. The administration API and screen require `administration.manage`.
 
 ## Database and configuration
 
-The tracked [development snapshot](database/devtrack.seed.db) contains 69 rows across 12 `Tbl*` tables: developer and batch data, rosters, calendars, attendance, submissions, leaves, accounts, roles, grants, and one hash-only session record. It contains password hashes but no raw access tokens or signing keys.
+The tracked [development snapshot](database/devtrack.seed.db) contains 81 rows across 12 `Tbl*` tables: developer and batch data, rosters, calendars, attendance, submissions, leaves, accounts, roles, grants, and one hash-only session record. The original 69 rows are preserved; 12 new permission/grant records support the implemented workflows. It contains password hashes but no raw access tokens or signing keys.
 
-On first startup, Domain copies this snapshot to `DevTrack.Api/Data/devtrack.db`. Existing runtime files are preserved. Runtime changes remain in that ignored file; they do not update the Git snapshot. Startup seeds missing data but does not migrate an existing schema or call `EnsureCreated`.
+On first startup, Domain copies this snapshot to `DevTrack.Api/Data/devtrack.db`. Existing runtime files are preserved. Runtime changes remain in that ignored file; they do not update the Git snapshot. Startup verifies schema version 2 and seeds missing data. It does not migrate an existing schema or call `EnsureCreated`. Use the explicit upgrade tool while the API is stopped; it creates a safety backup and preserves existing rows.
 
 | Setting | Host | Default or behavior |
 | --- | --- | --- |
@@ -205,11 +221,12 @@ For schema changes, update the database and schema script, then run `database/sc
 ```powershell
 dotnet build DevTrack.slnx
 dotnet test DevTrack.slnx
+python -m unittest discover -s database -p test_manage.py -v
 ```
 
 Tests create isolated temporary SQLite files using the production schema and execute real queries and transactions. Coverage includes authentication privacy, current permissions, startup preservation, snapshot copying, module/controller boundaries, attendance calculations, concurrent writes, cancellation, and rollback after write failures.
 
-The last verified baseline has **191 passing tests** and a solution build with **zero warnings and errors**. API and MVC smoke checks also covered seeded data, schedules, attendance summaries, forms, and CSV downloads.
+The verified baseline has **214 passing .NET tests** and **5 passing database-tool tests** and a solution build with **zero warnings and errors**. API and MVC smoke checks also covered seeded data, schedules, attendance summaries, forms, and CSV downloads.
 
 ## Deployment and logging
 
@@ -217,22 +234,22 @@ The [Dockerfile](Dockerfile) publishes API and MVC into one image. The startup s
 
 For persistent deployments, mount the API database directory at `/app/api/Data` and preserve the signing key or configure `AccessToken__SigningKey` externally. Provision deployment data and credentials separately from the development snapshot. MVC authentication cookies also require stable ASP.NET Core Data Protection keys across replacement instances.
 
-Both hosts use Serilog console output and daily rolling files under their working directory's `logs/`. Application logs identify their emitting methods and exclude passwords, token values, hashes, and signing keys. The public health endpoint reports API availability; it is not a database readiness probe.
+Both hosts use Serilog console output and daily rolling files under their working directory's `logs/`. Application logs identify their emitting methods and exclude passwords, token values, hashes, and signing keys. Use `/health` for process liveness and `/ready` for database readiness. Readiness returns only a safe status, never internal connection details.
 
-## Suggested next steps
+## Completed roadmap
 
-These are proposed improvements, not implemented features. Prioritize reliability of the existing training workflow before expanding its scope.
+All six suggested improvements are implemented:
 
-| Priority | Suggested work | Benefit |
+| Task | Delivered behavior | Reference |
 | --- | --- | --- |
-| 1 | Add CI checks for builds, regression tests, and publish packaging | Enforce the existing architecture and persistence guarantees on every change |
-| 2 | Add versioned SQLite schema upgrades and a tested backup/restore procedure | Make existing runtime databases safe to upgrade without replacing their data |
-| 3 | Replace the dashboard's placeholder per-batch average with a defined attendance metric | Make report figures meaningful and explain differences between dashboard and batch denominators |
-| 4 | Add controlled calendar editing for holidays, replacement classes, and assignment dates | Support schedule changes after initial batch creation |
-| 5 | Complete assignment submission/review and leave request/approval actions | Turn existing database records into usable end-to-end workflows and enforce agreed leave rules |
-| 6 | Add user/role administration and a database readiness check | Reduce direct database maintenance and improve operational visibility |
+| CI | Release builds with warnings treated as errors, regression tests, database-tool tests, and publish-content validation | [GitHub Actions workflow](.github/workflows/ci.yml) |
+| Database upgrades and recovery | Numbered transactional migrations, schema checks, consistent WAL-aware backups, explicit restore protection, and safety backups | [Database operations](database/README.md#versioned-upgrades-and-recovery) |
+| Dashboard metrics | Per-batch attendance averages based on required roster/date slots | [Dashboard queries](DevTrack.Domain/Features/Dashboard/Sql/GetDashboardReport.sql) |
+| Calendar editing | Editable day types and assignment dates with guards for existing training records | [Calendar module](DevTrack.Domain/Features/Calendar/CalendarModuleService.cs) |
+| Assignments and leave | Staff recording, admin reviews, score validation, pending/approved/rejected leave, and monthly quota enforcement | [Workflow index](docs/feature-workflows.md) |
+| Administration and readiness | User/role/grant management, last-administrator protection, session revocation, and database readiness checks | [Administration module](DevTrack.Domain/Features/Administration/AdministrationModuleService.cs) |
 
-Keep additions within the existing feature/module/action structure. Define business rules and acceptance tests before implementing new eligibility, roster, or leave policies. If a hosted Turso deployment becomes necessary, treat connection support, data import, and deployment validation as a separate task; the current configuration is local SQLite.
+The implementation follows the existing feature/module/action structure. Business rules and acceptance tests cover the new workflows. A hosted Turso deployment remains a separate option; the current application uses local SQLite.
 
 ## Documentation
 

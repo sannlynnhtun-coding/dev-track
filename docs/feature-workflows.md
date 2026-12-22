@@ -1,6 +1,22 @@
 # Feature workflow index
 
-Open the module first to see the feature flow. Module methods only await their corresponding numbered action, preserving cancellation. API controllers use the Domain module for their feature; MVC controllers use their screen module. Shared HTTP transport supports actions, and feature row/view/helper models live in Models/.
+Each ModuleService delegates to numbered actions. API controllers share Domain modules; MVC controllers use their screen modules.
+
+## DevTrack.Domain / Administration
+
+Front door: [AdministrationModuleService.cs](../DevTrack.Domain/Features/Administration/AdministrationModuleService.cs)
+
+- [01_GetAdministrationAction.cs](../DevTrack.Domain/Features/Administration/01_GetAdministrationAction.cs)
+- [02_SaveUserAction.cs](../DevTrack.Domain/Features/Administration/02_SaveUserAction.cs)
+- [03_SaveRoleAction.cs](../DevTrack.Domain/Features/Administration/03_SaveRoleAction.cs)
+
+## DevTrack.Domain / Assignments
+
+Front door: [AssignmentsModuleService.cs](../DevTrack.Domain/Features/Assignments/AssignmentsModuleService.cs)
+
+- [01_GetAssignmentsAction.cs](../DevTrack.Domain/Features/Assignments/01_GetAssignmentsAction.cs)
+- [02_SubmitAssignmentAction.cs](../DevTrack.Domain/Features/Assignments/02_SubmitAssignmentAction.cs)
+- [03_ReviewAssignmentAction.cs](../DevTrack.Domain/Features/Assignments/03_ReviewAssignmentAction.cs)
 
 ## DevTrack.Domain / Auth
 
@@ -22,6 +38,13 @@ Front door: [BatchesModuleService.cs](../DevTrack.Domain/Features/Batches/Batche
 - [04_GetBatchDevelopersAction.cs](../DevTrack.Domain/Features/Batches/04_GetBatchDevelopersAction.cs)
 - [05_UpdateAssignmentsAction.cs](../DevTrack.Domain/Features/Batches/05_UpdateAssignmentsAction.cs)
 
+## DevTrack.Domain / Calendar
+
+Front door: [CalendarModuleService.cs](../DevTrack.Domain/Features/Calendar/CalendarModuleService.cs)
+
+- [01_GetCalendarDayAction.cs](../DevTrack.Domain/Features/Calendar/01_GetCalendarDayAction.cs)
+- [02_UpdateCalendarDayAction.cs](../DevTrack.Domain/Features/Calendar/02_UpdateCalendarDayAction.cs)
+
 ## DevTrack.Domain / Dashboard
 
 Front door: [DashboardModuleService.cs](../DevTrack.Domain/Features/Dashboard/DashboardModuleService.cs)
@@ -42,6 +65,15 @@ Front door: [DevelopersModuleService.cs](../DevTrack.Domain/Features/Developers/
 Front door: [HealthModuleService.cs](../DevTrack.Domain/Features/Health/HealthModuleService.cs)
 
 - [01_GetHealthAction.cs](../DevTrack.Domain/Features/Health/01_GetHealthAction.cs)
+- [02_CheckReadinessAction.cs](../DevTrack.Domain/Features/Health/02_CheckReadinessAction.cs)
+
+## DevTrack.Domain / Leaves
+
+Front door: [LeavesModuleService.cs](../DevTrack.Domain/Features/Leaves/LeavesModuleService.cs)
+
+- [01_GetLeavesAction.cs](../DevTrack.Domain/Features/Leaves/01_GetLeavesAction.cs)
+- [02_RequestLeaveAction.cs](../DevTrack.Domain/Features/Leaves/02_RequestLeaveAction.cs)
+- [03_ReviewLeaveAction.cs](../DevTrack.Domain/Features/Leaves/03_ReviewLeaveAction.cs)
 
 ## DevTrack.Domain / Training
 
@@ -53,6 +85,22 @@ Front door: [TrainingModuleService.cs](../DevTrack.Domain/Features/Training/Trai
 - [04_MarkAttendanceAction.cs](../DevTrack.Domain/Features/Training/04_MarkAttendanceAction.cs)
 - [05_GetAttendanceSummaryAction.cs](../DevTrack.Domain/Features/Training/05_GetAttendanceSummaryAction.cs)
 - [06_GetFullAttendanceSummaryAction.cs](../DevTrack.Domain/Features/Training/06_GetFullAttendanceSummaryAction.cs)
+
+## DevTrack.WebApp / Administration
+
+Front door: [AdministrationModuleService.cs](../DevTrack.WebApp/Features/Administration/AdministrationModuleService.cs)
+
+- [01_GetAdministrationAction.cs](../DevTrack.WebApp/Features/Administration/01_GetAdministrationAction.cs)
+- [02_SaveUserAction.cs](../DevTrack.WebApp/Features/Administration/02_SaveUserAction.cs)
+- [03_SaveRoleAction.cs](../DevTrack.WebApp/Features/Administration/03_SaveRoleAction.cs)
+
+## DevTrack.WebApp / Assignments
+
+Front door: [AssignmentsModuleService.cs](../DevTrack.WebApp/Features/Assignments/AssignmentsModuleService.cs)
+
+- [01_GetAssignmentsAction.cs](../DevTrack.WebApp/Features/Assignments/01_GetAssignmentsAction.cs)
+- [02_SubmitAssignmentAction.cs](../DevTrack.WebApp/Features/Assignments/02_SubmitAssignmentAction.cs)
+- [03_ReviewAssignmentAction.cs](../DevTrack.WebApp/Features/Assignments/03_ReviewAssignmentAction.cs)
 
 ## DevTrack.WebApp / Auth
 
@@ -71,6 +119,13 @@ Front door: [BatchesModuleService.cs](../DevTrack.WebApp/Features/Batches/Batche
 - [03_LoadAssignmentsAction.cs](../DevTrack.WebApp/Features/Batches/03_LoadAssignmentsAction.cs)
 - [04_UpdateAssignmentsApiAction.cs](../DevTrack.WebApp/Features/Batches/04_UpdateAssignmentsApiAction.cs)
 
+## DevTrack.WebApp / Calendar
+
+Front door: [CalendarModuleService.cs](../DevTrack.WebApp/Features/Calendar/CalendarModuleService.cs)
+
+- [01_GetCalendarDayAction.cs](../DevTrack.WebApp/Features/Calendar/01_GetCalendarDayAction.cs)
+- [02_UpdateCalendarDayAction.cs](../DevTrack.WebApp/Features/Calendar/02_UpdateCalendarDayAction.cs)
+
 ## DevTrack.WebApp / Dashboard
 
 Front door: [DashboardModuleService.cs](../DevTrack.WebApp/Features/Dashboard/DashboardModuleService.cs)
@@ -85,6 +140,14 @@ Front door: [DevelopersModuleService.cs](../DevTrack.WebApp/Features/Developers/
 - [01_GetDevelopersApiAction.cs](../DevTrack.WebApp/Features/Developers/01_GetDevelopersApiAction.cs)
 - [02_GetDeveloperApiAction.cs](../DevTrack.WebApp/Features/Developers/02_GetDeveloperApiAction.cs)
 - [03_CreateDeveloperApiAction.cs](../DevTrack.WebApp/Features/Developers/03_CreateDeveloperApiAction.cs)
+
+## DevTrack.WebApp / Leaves
+
+Front door: [LeavesModuleService.cs](../DevTrack.WebApp/Features/Leaves/LeavesModuleService.cs)
+
+- [01_GetLeavesAction.cs](../DevTrack.WebApp/Features/Leaves/01_GetLeavesAction.cs)
+- [02_RequestLeaveAction.cs](../DevTrack.WebApp/Features/Leaves/02_RequestLeaveAction.cs)
+- [03_ReviewLeaveAction.cs](../DevTrack.WebApp/Features/Leaves/03_ReviewLeaveAction.cs)
 
 ## DevTrack.WebApp / Training
 
