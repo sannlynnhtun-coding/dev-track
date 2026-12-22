@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using DevTrack.Domain.Shared.Database;
 using DevTrack.Domain.Shared.Auth;
 using DevTrack.Database.Entities;
 using DevTrack.Features.Access.Auth;
@@ -27,7 +28,7 @@ public class DatabaseSetup(DevTrackDbContext db, ILogger<DatabaseSetup> logger)
             {
                 await using var command = db.Database.GetDbConnection().CreateCommand();
                 command.CommandText = "PRAGMA user_version;";
-                if (Convert.ToInt32(await command.ExecuteScalarAsync(cancellationToken)) != 2)
+                if (Convert.ToInt32(await command.ExecuteScalarAsync(cancellationToken)) != DatabaseSchema.CurrentVersion)
                 {
                     throw new InvalidOperationException("Run python database/manage.py upgrade on the stopped runtime database before startup.");
                 }

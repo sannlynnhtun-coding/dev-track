@@ -108,6 +108,12 @@ try
     builder.Services.AddScoped<DevTrack.WebApp.Features.Leaves.RequestLeaveAction>();
     builder.Services.AddScoped<DevTrack.WebApp.Features.Leaves.ReviewLeaveAction>();
 
+    builder.Services.AddScoped<DevTrack.WebApp.Features.Administration.AdministrationApiClient>();
+    builder.Services.AddScoped<DevTrack.WebApp.Features.Administration.AdministrationModuleService>();
+    builder.Services.AddScoped<DevTrack.WebApp.Features.Administration.GetAdministrationAction>();
+    builder.Services.AddScoped<DevTrack.WebApp.Features.Administration.SaveUserAction>();
+    builder.Services.AddScoped<DevTrack.WebApp.Features.Administration.SaveRoleAction>();
+
     var app = builder.Build();
     app.UseSerilogRequestLogging();
 

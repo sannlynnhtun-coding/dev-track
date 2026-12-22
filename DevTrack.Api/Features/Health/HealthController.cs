@@ -18,4 +18,10 @@ public class HealthController(HealthModuleService module) : ControllerBase
 
         #endregion
     }
+    [AllowAnonymous, HttpGet("/ready")]
+    public async Task<IActionResult> ReadyAsync(CancellationToken cancellationToken)
+    {
+        var result = await module.CheckReadinessAsync(cancellationToken);
+        return result.IsSuccess ? Ok(result.Data) : StatusCode(StatusCodes.Status503ServiceUnavailable, new HealthResponse("not ready"));
+    }
 }

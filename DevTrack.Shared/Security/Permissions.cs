@@ -13,5 +13,6 @@ public static class Permissions
     public const string AssignmentsReview = "assignments.review";
     public const string LeavesRequest = "leaves.request";
     public const string LeavesReview = "leaves.review";
-    public static readonly string[] All = [DashboardRead, BatchesRead, BatchesWrite, DevelopersRead, DevelopersWrite, TrainingRead, TrainingWrite, AssignmentsRecord, AssignmentsReview, LeavesRequest, LeavesReview];
+    public const string AdministrationManage = "administration.manage";
+    public static readonly string[] All = [DashboardRead, BatchesRead, BatchesWrite, DevelopersRead, DevelopersWrite, TrainingRead, TrainingWrite, AssignmentsRecord, AssignmentsReview, LeavesRequest, LeavesReview, AdministrationManage];
 }

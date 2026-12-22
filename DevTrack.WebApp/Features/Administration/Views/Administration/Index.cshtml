@@ -1,0 +1,41 @@
+@model DevTrack.Features.TrainingManagement.Administration.AdministrationPage
+@{ ViewData["Title"] = "Administration"; }
+<section class="max-w-6xl mx-auto p-8 space-y-8">
+    <h1 class="text-2xl font-bold">Users and roles</h1>
+    <p>Changes apply to existing sessions. Keep at least one active user with administration permission.</p>
+    @if (TempData["WorkflowError"] is string error) { <p role="alert" class="text-red-700">@error</p> }
+    <h2 class="text-xl font-semibold">Users</h2>
+    @foreach (var user in Model.Users.Append(new DevTrack.Features.TrainingManagement.Administration.UserResponse { IsActive=true }))
+    {
+        <form asp-action="SaveUser" method="post" class="border rounded p-5 space-y-3">
+            <h3 class="font-semibold">@(user.Id == 0 ? "Create user" : user.Username)</h3>
+            <input type="hidden" name="Id" value="@user.Id" />
+            <label class="block">Username <input name="Username" value="@user.Username" maxlength="150" required autocomplete="off" class="border rounded p-2 block w-full" /></label>
+            <label class="block">Display name <input name="DisplayName" value="@user.DisplayName" maxlength="150" required class="border rounded p-2 block w-full" /></label>
+            <label class="block">Role <select name="RoleId" class="border rounded p-2 block w-full">
+                @foreach (var role in Model.Roles) { <option value="@role.Id" selected="@(role.Id == user.RoleId)">@role.RoleName</option> }
+            </select></label>
+            <label><input type="checkbox" name="IsActive" value="true" checked="@user.IsActive" /> Active account</label><input type="hidden" name="IsActive" value="false" />
+            <label class="block">@(user.Id == 0 ? "Password (required)" : "New password (leave blank to keep current password)")
+                <input type="password" name="Password" minlength="8" maxlength="256" autocomplete="new-password" class="border rounded p-2 block w-full" />
+            </label>
+            <button class="bg-slate-900 text-white px-4 py-2 rounded">Save user</button>
+        </form>
+    }
+    <h2 class="text-xl font-semibold">Roles and permissions</h2>
+    @foreach (var role in Model.Roles.Append(new DevTrack.Features.TrainingManagement.Administration.RoleResponse()))
+    {
+        <form asp-action="SaveRole" method="post" class="border rounded p-5 space-y-3">
+            <h3 class="font-semibold">@(role.Id == 0 ? "Create role" : role.RoleName)</h3>
+            <input type="hidden" name="Id" value="@role.Id" />
+            <label class="block">Role name <input name="RoleName" value="@role.RoleName" maxlength="100" required class="border rounded p-2 block w-full" /></label>
+            <fieldset class="grid gap-2 sm:grid-cols-2"><legend class="font-semibold">Granted permissions</legend>
+                @foreach (var permission in Model.Permissions)
+                {
+                    <label><input type="checkbox" name="PermissionIds" value="@permission.Id" checked="@role.PermissionIds.Contains(permission.Id)" /> @permission.PermissionName</label>
+                }
+            </fieldset>
+            <button class="bg-slate-900 text-white px-4 py-2 rounded">Save role</button>
+        </form>
+    }
+</section>

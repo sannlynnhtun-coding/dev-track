@@ -54,6 +54,7 @@ public static class FeatureManager
         services.AddScoped<HealthModuleService>();
         services.AddScoped<LogoutAction>();
         services.AddScoped<GetHealthAction>();
+        services.AddScoped<CheckReadinessAction>();
 
         services.AddScoped<DevTrack.Features.TrainingManagement.Calendar.CalendarModuleService>();
         services.AddScoped<DevTrack.Features.TrainingManagement.Calendar.GetCalendarDayAction>();
@@ -68,6 +69,11 @@ public static class FeatureManager
         services.AddScoped<DevTrack.Features.TrainingManagement.Leaves.GetLeavesAction>();
         services.AddScoped<DevTrack.Features.TrainingManagement.Leaves.RequestLeaveAction>();
         services.AddScoped<DevTrack.Features.TrainingManagement.Leaves.ReviewLeaveAction>();
+
+        services.AddScoped<DevTrack.Features.TrainingManagement.Administration.AdministrationModuleService>();
+        services.AddScoped<DevTrack.Features.TrainingManagement.Administration.GetAdministrationAction>();
+        services.AddScoped<DevTrack.Features.TrainingManagement.Administration.SaveUserAction>();
+        services.AddScoped<DevTrack.Features.TrainingManagement.Administration.SaveRoleAction>();
 
         return services;
     }

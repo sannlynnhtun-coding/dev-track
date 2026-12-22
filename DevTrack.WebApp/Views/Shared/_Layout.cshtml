@@ -146,6 +146,10 @@
                                     Developers
                                 </a>
                             }
+                            @if (CurrentUser.HasPermission(Permissions.AdministrationManage))
+                            {
+                                <a class="flex min-h-11 items-center rounded-lg px-3 text-[15px] font-medium text-slate-600 hover:text-primary" asp-controller="Administration" asp-action="Index">Administration</a>
+                            }
                             @if (CurrentUser.HasPermission(Permissions.TrainingRead))
                             {
                                 <a class="flex min-h-11 items-center rounded-lg px-3 text-[15px] font-medium text-slate-600 hover:bg-slate-50 hover:text-primary lg:px-0 lg:hover:bg-transparent" asp-controller="Attendance" asp-action="Index">

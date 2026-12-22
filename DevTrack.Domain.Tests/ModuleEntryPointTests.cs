@@ -23,6 +23,8 @@ public class ModuleEntryPointTests
     [InlineData(typeof(DevTrack.WebApp.Features.Calendar.CalendarController))]
     [InlineData(typeof(DevTrack.WebApp.Features.Assignments.AssignmentsController))]
     [InlineData(typeof(DevTrack.WebApp.Features.Leaves.LeavesController))]
+    [InlineData(typeof(DevTrack.Api.Features.Administration.AdministrationController))]
+    [InlineData(typeof(DevTrack.WebApp.Features.Administration.AdministrationController))]
     public void EntryPoints_UseOneFeatureModuleInsteadOfActionsOrTransport(Type controller)
     {
         var constructor = Assert.Single(controller.GetConstructors());
