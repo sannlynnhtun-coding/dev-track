@@ -12,15 +12,15 @@ class DatabaseToolTests(unittest.TestCase):
         self.addCleanup(self.directory.cleanup)
         self.path = Path(self.directory.name) / "runtime.db"
         database = sqlite3.connect(self.path)
-        database.executescript(Path(__file__).with_name("schema.sql").read_text())
+        database.executescript((Path(__file__).with_name("legacy") / "sqlite-v1.sql").read_text())
         database.execute("INSERT INTO TblDevelopers (FullName) VALUES ('Preserved developer')")
         database.execute("PRAGMA user_version=0")
         database.commit()
         database.close()
 
     def test_upgrade_is_repeatable_and_preserves_data(self):
-        self.assertEqual(manage.upgrade(self.path), 1)
-        self.assertEqual(manage.upgrade(self.path), 1)
+        self.assertEqual(manage.upgrade(self.path), 2)
+        self.assertEqual(manage.upgrade(self.path), 2)
         with closing(sqlite3.connect(self.path)) as database:
             self.assertEqual(database.execute("SELECT FullName FROM TblDevelopers").fetchone()[0], "Preserved developer")
         self.assertEqual(len(list(self.path.parent.glob("*.before-upgrade-*.db"))), 1)

@@ -72,6 +72,7 @@ CREATE TABLE IF NOT EXISTS TblAssignmentSubmissions (
         SubmissionDate DATETIME NULL,
         Score INT NULL,
         Feedback NVARCHAR(500) NULL,
+        SubmissionText NVARCHAR(4000) NULL,
         FOREIGN KEY (BatchId) REFERENCES TblBatches(Id),
         FOREIGN KEY (DeveloperId) REFERENCES TblDevelopers(Id)
 
@@ -85,6 +86,8 @@ CREATE TABLE IF NOT EXISTS TblLeaveRecords (
         Reason NVARCHAR(500),
         ApprovedBy NVARCHAR(150),
         ApprovedAt DATETIME NULL,
+        Status NVARCHAR(20) NOT NULL DEFAULT 'Pending',
+        DecisionNote NVARCHAR(500) NULL,
         FOREIGN KEY (BatchId) REFERENCES TblBatches(Id),
         FOREIGN KEY (DeveloperId) REFERENCES TblDevelopers(Id)
 
@@ -116,4 +119,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS IX_AttendanceRecords_BatchId_TrainingDate_Deve
 
 CREATE INDEX IF NOT EXISTS IX_TblAccessSessions_ExpiresAtUtc ON TblAccessSessions (ExpiresAtUtc);
 
-PRAGMA user_version=1;
+CREATE UNIQUE INDEX IF NOT EXISTS IX_Submissions_Batch_Developer_Date ON TblAssignmentSubmissions(BatchId, DeveloperId, TrainingDate);
+CREATE UNIQUE INDEX IF NOT EXISTS IX_Leaves_Batch_Developer_Date ON TblLeaveRecords(BatchId, DeveloperId, LeaveDate);
+PRAGMA user_version=2;

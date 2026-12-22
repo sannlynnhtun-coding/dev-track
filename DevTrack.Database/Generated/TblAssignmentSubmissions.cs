@@ -21,6 +21,8 @@ public partial class TblAssignmentSubmissions
 
     public string? Feedback { get; set; }
 
+    public string? SubmissionText { get; set; }
+
     public virtual TblBatches Batch { get; set; } = null!;
 
     public virtual TblDevelopers Developer { get; set; } = null!;

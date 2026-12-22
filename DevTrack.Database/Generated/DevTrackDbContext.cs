@@ -53,6 +53,8 @@ public partial class DevTrackDbContext : DbContext
 
         modelBuilder.Entity<TblAssignmentSubmissions>(entity =>
         {
+            entity.HasIndex(e => new { e.BatchId, e.DeveloperId, e.TrainingDate }, "IX_Submissions_Batch_Developer_Date").IsUnique();
+
             entity.Property(e => e.BatchId).HasColumnType("INT");
             entity.Property(e => e.DeveloperId).HasColumnType("INT");
             entity.Property(e => e.Feedback).HasColumnType("NVARCHAR(500)");
@@ -61,6 +63,7 @@ public partial class DevTrackDbContext : DbContext
                 .HasColumnType("BIT");
             entity.Property(e => e.Score).HasColumnType("INT");
             entity.Property(e => e.SubmissionDate).HasColumnType("DATETIME");
+            entity.Property(e => e.SubmissionText).HasColumnType("NVARCHAR(4000)");
             entity.Property(e => e.TrainingDate).HasColumnType("DATE");
 
             entity.HasOne(d => d.Batch).WithMany(p => p.TblAssignmentSubmissions)
@@ -145,12 +148,18 @@ public partial class DevTrackDbContext : DbContext
 
         modelBuilder.Entity<TblLeaveRecords>(entity =>
         {
+            entity.HasIndex(e => new { e.BatchId, e.DeveloperId, e.LeaveDate }, "IX_Leaves_Batch_Developer_Date").IsUnique();
+
             entity.Property(e => e.ApprovedAt).HasColumnType("DATETIME");
             entity.Property(e => e.ApprovedBy).HasColumnType("NVARCHAR(150)");
             entity.Property(e => e.BatchId).HasColumnType("INT");
+            entity.Property(e => e.DecisionNote).HasColumnType("NVARCHAR(500)");
             entity.Property(e => e.DeveloperId).HasColumnType("INT");
             entity.Property(e => e.LeaveDate).HasColumnType("DATE");
             entity.Property(e => e.Reason).HasColumnType("NVARCHAR(500)");
+            entity.Property(e => e.Status)
+                .HasDefaultValue("Pending")
+                .HasColumnType("NVARCHAR(20)");
 
             entity.HasOne(d => d.Batch).WithMany(p => p.TblLeaveRecords)
                 .HasForeignKey(d => d.BatchId)

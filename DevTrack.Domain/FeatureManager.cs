@@ -59,6 +59,16 @@ public static class FeatureManager
         services.AddScoped<DevTrack.Features.TrainingManagement.Calendar.GetCalendarDayAction>();
         services.AddScoped<DevTrack.Features.TrainingManagement.Calendar.UpdateCalendarDayAction>();
 
+        services.AddScoped<DevTrack.Features.TrainingManagement.Assignments.AssignmentsModuleService>();
+        services.AddScoped<DevTrack.Features.TrainingManagement.Assignments.GetAssignmentsAction>();
+        services.AddScoped<DevTrack.Features.TrainingManagement.Assignments.SubmitAssignmentAction>();
+        services.AddScoped<DevTrack.Features.TrainingManagement.Assignments.ReviewAssignmentAction>();
+
+        services.AddScoped<DevTrack.Features.TrainingManagement.Leaves.LeavesModuleService>();
+        services.AddScoped<DevTrack.Features.TrainingManagement.Leaves.GetLeavesAction>();
+        services.AddScoped<DevTrack.Features.TrainingManagement.Leaves.RequestLeaveAction>();
+        services.AddScoped<DevTrack.Features.TrainingManagement.Leaves.ReviewLeaveAction>();
+
         return services;
     }
 }

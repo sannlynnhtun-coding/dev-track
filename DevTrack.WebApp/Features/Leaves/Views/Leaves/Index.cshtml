@@ -1,0 +1,39 @@
+@model DevTrack.Features.TrainingManagement.Leaves.LeavePage
+@{ ViewData["Title"] = "Leave requests"; }
+<section class="max-w-5xl mx-auto p-8 space-y-6">
+    <h1 class="text-2xl font-bold">Leave requests · Batch @Model.BatchId</h1>
+    <p>Only approved requests count toward the developer's monthly batch limit. Leave decisions do not overwrite attendance marks.</p>
+    @if (TempData["WorkflowError"] is string error) { <p role="alert" class="text-red-700">@error</p> }
+    @if (CurrentUser.HasPermission(Permissions.LeavesRequest))
+    {
+        <form asp-action="Request" method="post" class="border rounded p-5 space-y-3">
+            <h2 class="font-semibold">Record a leave request</h2>
+            <input type="hidden" name="BatchId" value="@Model.BatchId" />
+            <label for="developer">Developer</label><select id="developer" name="DeveloperId" required class="border rounded p-2 block w-full">
+                @foreach (var developer in Model.Developers) { <option value="@developer.Id">@developer.FullName</option> }
+            </select>
+            <label for="date">Class date</label><select id="date" name="LeaveDate" required class="border rounded p-2 block w-full">
+                @foreach (var day in Model.Dates) { <option value="@day.TrainingDate.ToString("yyyy-MM-dd")">@day.TrainingDate</option> }
+            </select>
+            <label for="reason">Reason</label><textarea id="reason" name="Reason" maxlength="500" required class="border rounded p-2 block w-full"></textarea>
+            <button class="bg-slate-900 text-white px-4 py-2 rounded">Request leave</button>
+        </form>
+    }
+    @foreach (var item in Model.Items)
+    {
+        <article class="border rounded p-5 space-y-3">
+            <h2 class="font-semibold">@item.FullName · @item.LeaveDate · @item.Status</h2>
+            <p>@item.Reason</p><p>@item.DecisionNote</p>
+            @if (item.Status == "Pending" && CurrentUser.HasPermission(Permissions.LeavesReview))
+            {
+                <form asp-action="Review" method="post" class="space-y-2">
+                    <input type="hidden" name="BatchId" value="@Model.BatchId" /><input type="hidden" name="Id" value="@item.Id" />
+                    <label>Decision note <textarea name="DecisionNote" maxlength="500" class="border rounded p-2 block w-full"></textarea></label>
+                    <button name="Approve" value="true" class="bg-slate-900 text-white px-4 py-2 rounded">Approve</button>
+                    <button name="Approve" value="false" class="border px-4 py-2 rounded">Reject</button>
+                </form>
+            }
+        </article>
+    }
+    @if (Model.Items.Count == 0) { <p>No leave requests recorded.</p> }
+</section>

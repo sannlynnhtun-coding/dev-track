@@ -24,7 +24,7 @@ public class AuthActionTests
         Assert.Equal(2, db.TblUsers.Count());
         Assert.Equal(2, db.TblRoles.Count());
         Assert.Equal(Permissions.All.Length, db.TblPermissions.Count());
-        Assert.Equal(Permissions.All.Length + 4, db.TblRolePermissions.Count());
+        Assert.Equal(Permissions.All.Length + 6, db.TblRolePermissions.Count());
         var permissions = await service.GetPermissionsAsync(user.Id);
         Assert.Equal(Permissions.All.Order(), permissions.Order());
         Assert.True(await service.HasPermissionAsync(user.Id, Permissions.All[0]));

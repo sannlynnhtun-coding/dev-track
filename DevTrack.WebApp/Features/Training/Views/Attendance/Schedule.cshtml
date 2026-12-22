@@ -1,3 +1,7 @@
+<div class="max-w-7xl mx-auto px-8 py-4 flex gap-5">
+    <a asp-controller="Assignments" asp-action="Index" asp-route-batchId="@ViewBag.Batch.Id" class="underline">Assignments</a>
+    <a asp-controller="Leaves" asp-action="Index" asp-route-batchId="@ViewBag.Batch.Id" class="underline">Leave requests</a>
+</div>
 @model DevTrack.Shared.PagedResult<DevTrack.Features.TrainingManagement.Training.TrainingCalendarResponse>
 @{
     var batch = ViewBag.Batch as DevTrack.Features.TrainingManagement.Batches.BatchResponse;

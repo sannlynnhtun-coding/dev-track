@@ -96,6 +96,18 @@ try
     builder.Services.AddScoped<DevTrack.WebApp.Features.Calendar.GetCalendarDayAction>();
     builder.Services.AddScoped<DevTrack.WebApp.Features.Calendar.UpdateCalendarDayAction>();
 
+    builder.Services.AddScoped<DevTrack.WebApp.Features.Assignments.AssignmentsApiClient>();
+    builder.Services.AddScoped<DevTrack.WebApp.Features.Assignments.AssignmentsModuleService>();
+    builder.Services.AddScoped<DevTrack.WebApp.Features.Assignments.GetAssignmentsAction>();
+    builder.Services.AddScoped<DevTrack.WebApp.Features.Assignments.SubmitAssignmentAction>();
+    builder.Services.AddScoped<DevTrack.WebApp.Features.Assignments.ReviewAssignmentAction>();
+
+    builder.Services.AddScoped<DevTrack.WebApp.Features.Leaves.LeavesApiClient>();
+    builder.Services.AddScoped<DevTrack.WebApp.Features.Leaves.LeavesModuleService>();
+    builder.Services.AddScoped<DevTrack.WebApp.Features.Leaves.GetLeavesAction>();
+    builder.Services.AddScoped<DevTrack.WebApp.Features.Leaves.RequestLeaveAction>();
+    builder.Services.AddScoped<DevTrack.WebApp.Features.Leaves.ReviewLeaveAction>();
+
     var app = builder.Build();
     app.UseSerilogRequestLogging();
 

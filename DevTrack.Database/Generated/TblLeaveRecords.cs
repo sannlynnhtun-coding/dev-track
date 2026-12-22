@@ -19,6 +19,10 @@ public partial class TblLeaveRecords
 
     public DateTime? ApprovedAt { get; set; }
 
+    public string Status { get; set; } = null!;
+
+    public string? DecisionNote { get; set; }
+
     public virtual TblBatches Batch { get; set; } = null!;
 
     public virtual TblDevelopers Developer { get; set; } = null!;

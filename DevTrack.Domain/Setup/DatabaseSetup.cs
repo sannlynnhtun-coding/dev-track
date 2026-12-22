@@ -22,6 +22,20 @@ public class DatabaseSetup(DevTrackDbContext db, ILogger<DatabaseSetup> logger)
             {
                 throw new InvalidOperationException("The local database is unavailable. Restore database/devtrack.seed.db before startup.");
             }
+            await db.Database.OpenConnectionAsync(cancellationToken);
+            try
+            {
+                await using var command = db.Database.GetDbConnection().CreateCommand();
+                command.CommandText = "PRAGMA user_version;";
+                if (Convert.ToInt32(await command.ExecuteScalarAsync(cancellationToken)) != 2)
+                {
+                    throw new InvalidOperationException("Run python database/manage.py upgrade on the stopped runtime database before startup.");
+                }
+            }
+            finally
+            {
+                await db.Database.CloseConnectionAsync();
+            }
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
             await AddPermissionsAsync(cancellationToken);
@@ -78,7 +92,22 @@ public class DatabaseSetup(DevTrackDbContext db, ILogger<DatabaseSetup> logger)
 
         foreach (var name in Permissions.All.Except(existingNames))
         {
-            db.TblPermissions.Add(new TblPermissions { PermissionName = name });
+            var permission = new TblPermissions { PermissionName = name };
+            db.TblPermissions.Add(permission);
+            await db.SaveChangesAsync(cancellationToken);
+            var adminRole = await db.TblRoles.SingleOrDefaultAsync(role => role.RoleName == "Admin", cancellationToken);
+            if (adminRole is not null)
+            {
+                db.TblRolePermissions.Add(new TblRolePermissions { RoleId = adminRole.Id, PermissionId = permission.Id });
+            }
+            if (name is Permissions.AssignmentsRecord or Permissions.LeavesRequest)
+            {
+                var staffRole = await db.TblRoles.SingleOrDefaultAsync(role => role.RoleName == "Staff", cancellationToken);
+                if (staffRole is not null)
+                {
+                    db.TblRolePermissions.Add(new TblRolePermissions { RoleId = staffRole.Id, PermissionId = permission.Id });
+                }
+            }
         }
 
         await db.SaveChangesAsync(cancellationToken);
@@ -96,7 +125,9 @@ public class DatabaseSetup(DevTrackDbContext db, ILogger<DatabaseSetup> logger)
             Permissions.DashboardRead,
             Permissions.BatchesRead,
             Permissions.DevelopersRead,
-            Permissions.TrainingRead
+            Permissions.TrainingRead,
+            Permissions.AssignmentsRecord,
+            Permissions.LeavesRequest
         ];
         await AddUserAsync(new LoginRequest("staff", "staff@123"), "Staff", staffPermissions, cancellationToken);
 

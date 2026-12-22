@@ -90,8 +90,8 @@ public static class DbInitializer
 
         var leaves = new TblLeaveRecords[]
         {
-            new TblLeaveRecords { BatchId = batches[0].Id, DeveloperId = developers[1].Id, LeaveDate = new DateOnly(2026, 3, 9), Reason = "Sick leave - Flu", ApprovedBy = "John Doe", ApprovedAt = DateTime.Now },
-            new TblLeaveRecords { BatchId = batches[1].Id, DeveloperId = developers[5].Id, LeaveDate = new DateOnly(2026, 6, 3), Reason = "Family Emergency", ApprovedBy = "Jane Smith", ApprovedAt = DateTime.Now }
+            new TblLeaveRecords { BatchId = batches[0].Id, DeveloperId = developers[1].Id, LeaveDate = new DateOnly(2026, 3, 9), Reason = "Sick leave - Flu", ApprovedBy = "John Doe", ApprovedAt = DateTime.Now, Status = "Approved" },
+            new TblLeaveRecords { BatchId = batches[1].Id, DeveloperId = developers[5].Id, LeaveDate = new DateOnly(2026, 6, 3), Reason = "Family Emergency", ApprovedBy = "Jane Smith", ApprovedAt = DateTime.Now, Status = "Approved" }
         };
 
         context.TblLeaveRecords.AddRange(leaves);

@@ -17,6 +17,12 @@ public class ModuleEntryPointTests
     [InlineData(typeof(DevTrack.WebApp.Features.Dashboard.HomeController))]
     [InlineData(typeof(DevTrack.WebApp.Features.Developers.DevelopersController))]
     [InlineData(typeof(DevTrack.WebApp.Features.Training.AttendanceController))]
+    [InlineData(typeof(DevTrack.Api.Features.Calendar.CalendarController))]
+    [InlineData(typeof(DevTrack.Api.Features.Assignments.AssignmentsController))]
+    [InlineData(typeof(DevTrack.Api.Features.Leaves.LeavesController))]
+    [InlineData(typeof(DevTrack.WebApp.Features.Calendar.CalendarController))]
+    [InlineData(typeof(DevTrack.WebApp.Features.Assignments.AssignmentsController))]
+    [InlineData(typeof(DevTrack.WebApp.Features.Leaves.LeavesController))]
     public void EntryPoints_UseOneFeatureModuleInsteadOfActionsOrTransport(Type controller)
     {
         var constructor = Assert.Single(controller.GetConstructors());
