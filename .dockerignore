@@ -7,3 +7,11 @@
 **/TestResults
 *.user
 *.suo
+
+# Copy only the deliberate development snapshot into the build context.
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/*.db-journal
+**/devtrack.key
+!database/devtrack.seed.db
