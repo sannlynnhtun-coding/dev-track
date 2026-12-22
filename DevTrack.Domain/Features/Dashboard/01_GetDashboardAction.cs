@@ -15,7 +15,7 @@ public sealed class GetDashboardAction(DbConnectionFactory connections, ILogger<
         {
             await using var connection = connections.CreateConnection();
             using var results = await connection.QueryMultipleAsync(new CommandDefinition(
-                "dbo.GetDashboard", new { Today = DateTime.Today }, commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken));
+                DatabaseQueries.Get("GetDashboard"), new { Today = DateTime.Today }, commandType: CommandType.Text, cancellationToken: cancellationToken));
             var totals = await results.ReadSingleAsync<DashboardTotals>();
             var dashboard = new DashboardResponse
             {

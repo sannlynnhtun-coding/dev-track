@@ -4,7 +4,7 @@ using DevTrack.Features.TrainingManagement.Dashboard;
 
 namespace DevTrack.Domain.Tests;
 
-[Collection("SQL Server")]
+[Collection("SQLite")]
 public class DashboardActionTests
 {
     [Fact]

@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 
 namespace DevTrack.Domain.Tests;
 
-[Collection("SQL Server")]
+[Collection("SQLite")]
 public class AttendanceActionRegressionTests
 {
     [Theory]

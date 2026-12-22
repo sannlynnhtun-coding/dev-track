@@ -15,7 +15,7 @@ public sealed class GetMeAction(DbConnectionFactory connections, ILogger<GetMeAc
         {
             await using var connection = connections.CreateConnection();
             using var results = await connection.QueryMultipleAsync(new CommandDefinition(
-                "dbo.GetMe", new { UserId = userId }, commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken));
+                DatabaseQueries.Get("GetMe"), new { UserId = userId }, commandType: CommandType.Text, cancellationToken: cancellationToken));
             var profile = await results.ReadSingleOrDefaultAsync<Profile>();
             if (profile is null)
             {

@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using DevTrack.Domain.Shared.Auth;
 using DevTrack.Database.Entities;
 using DevTrack.Features.Access.Auth;
@@ -15,9 +16,11 @@ public class DatabaseSetup(DevTrackDbContext db, ILogger<DatabaseSetup> logger)
         {
             #region Verify the database and add missing startup data
 
+            await PrepareDatabaseFileAsync(cancellationToken);
+
             if (!await db.Database.CanConnectAsync(cancellationToken))
             {
-                throw new InvalidOperationException("SQL Server is unavailable. Apply database/schema.sql and database/queries.sql before startup.");
+                throw new InvalidOperationException("The local database is unavailable. Restore database/devtrack.seed.db before startup.");
             }
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
@@ -35,6 +38,34 @@ public class DatabaseSetup(DevTrackDbContext db, ILogger<DatabaseSetup> logger)
         {
             logger.LogError(exception, "InitializeAsync => Database setup failed.");
             throw;
+        }
+    }
+
+    private async Task PrepareDatabaseFileAsync(CancellationToken cancellationToken)
+    {
+        var settings = new SqliteConnectionStringBuilder(db.Database.GetConnectionString());
+        if (settings.DataSource == ":memory:" || File.Exists(settings.DataSource))
+        {
+            return;
+        }
+
+        var seedPath = Path.Combine(AppContext.BaseDirectory, "Data", "devtrack.seed.db");
+        var directory = Path.GetDirectoryName(Path.GetFullPath(settings.DataSource))!;
+        Directory.CreateDirectory(directory);
+        var temporaryPath = Path.Combine(directory, $".{Guid.NewGuid():N}.db");
+        try
+        {
+            await using (var source = File.OpenRead(seedPath))
+            await using (var destination = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                await source.CopyToAsync(destination, cancellationToken);
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            File.Move(temporaryPath, settings.DataSource);
+        }
+        finally
+        {
+            File.Delete(temporaryPath);
         }
     }
 

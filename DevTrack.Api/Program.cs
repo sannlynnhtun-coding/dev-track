@@ -45,8 +45,13 @@ try
     builder.Services.AddDbContext<DevTrackDbContext>(options =>
     {
         var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-            ?? throw new InvalidOperationException("Configure ConnectionStrings:DefaultConnection for SQL Server.");
-        options.UseSqlServer(connectionString);
+            ?? throw new InvalidOperationException("Configure ConnectionStrings:DefaultConnection for the local SQLite/Turso-compatible database.");
+        var settings = new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder(connectionString);
+        if (!Path.IsPathRooted(settings.DataSource) && settings.DataSource != ":memory:")
+        {
+            settings.DataSource = Path.Combine(builder.Environment.ContentRootPath, settings.DataSource);
+        }
+        options.UseSqlite(settings.ConnectionString);
     });
 
     // Feature Services

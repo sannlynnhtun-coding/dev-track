@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging;
 
 namespace DevTrack.Domain.Tests;
 
-[Collection("SQL Server")]
+[Collection("SQLite")]
 public class ActionExceptionHandlingTests
 {
     [Theory]
@@ -104,7 +104,7 @@ public class ActionExceptionHandlingTests
 
     private sealed class FailingSaveContext(Exception failure) : DevTrackDbContext(
         new DbContextOptionsBuilder<DevTrackDbContext>()
-            .UseSqlServer(TestDbContextFactory.CreateDatabase()).Options)
+            .UseSqlite(TestDbContextFactory.CreateDatabase()).Options)
     {
         public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {

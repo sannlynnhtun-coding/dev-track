@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.Mvc.ViewFeatures;
 
 namespace DevTrack.Domain.Tests;
 
-[Collection("SQL Server")]
+[Collection("SQLite")]
 public class ScreenOutcomeTests
 {
     [Theory]

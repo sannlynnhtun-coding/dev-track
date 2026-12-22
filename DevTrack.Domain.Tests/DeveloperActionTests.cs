@@ -5,7 +5,7 @@ using DevTrack.Shared;
 
 namespace DevTrack.Domain.Tests;
 
-[Collection("SQL Server")]
+[Collection("SQLite")]
 public class DeveloperActionTests
 {
     [Fact]

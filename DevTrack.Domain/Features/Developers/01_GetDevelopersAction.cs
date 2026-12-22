@@ -23,7 +23,7 @@ public sealed class GetDevelopersAction(DbConnectionFactory connections, ILogger
 
             await using var connection = connections.CreateConnection();
             using var results = await connection.QueryMultipleAsync(new CommandDefinition(
-                "dbo.GetDevelopers", new { request.PageNumber, request.PageSize }, commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken));
+                DatabaseQueries.Get("GetDevelopers"), new { request.PageNumber, request.PageSize }, commandType: CommandType.Text, cancellationToken: cancellationToken));
             var totalCount = await results.ReadSingleAsync<int>();
             var rows = (await results.ReadAsync<DeveloperListRow>()).Select(row => new DeveloperResponse
                 {

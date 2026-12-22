@@ -1,6 +1,5 @@
-using System.Text.RegularExpressions;
 using DevTrack.Database.Entities;
-using Microsoft.Data.SqlClient;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace DevTrack.Domain.Tests;
@@ -12,71 +11,35 @@ internal static class TestDbContextFactory
 
     public static DevTrackDbContext Create()
     {
-        var options = new DbContextOptionsBuilder<DevTrackDbContext>().UseSqlServer(CreateDatabase()).Options;
+        var options = new DbContextOptionsBuilder<DevTrackDbContext>().UseSqlite(CreateDatabase()).Options;
         return new DevTrackDbContext(options);
     }
 
-    public static string CreateDatabase(bool useFixtureIds = true)
+    public static string CreateDatabase()
     {
-        var databaseName = $"DevTrackTest_{Guid.NewGuid():N}";
-        var settings = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("DEVTRACK_TEST_SQL")
-            ?? "Server=.;Integrated Security=True;TrustServerCertificate=True") { InitialCatalog = "master" };
-        using (var connection = new SqlConnection(settings.ConnectionString))
-        {
-            connection.Open();
-            using var command = connection.CreateCommand();
-            command.CommandText = $"CREATE DATABASE [{databaseName}]";
-            command.ExecuteNonQuery();
-        }
-
-        settings.InitialCatalog = databaseName;
+        var path = Path.Combine(Path.GetTempPath(), $"DevTrackTest_{Guid.NewGuid():N}.db");
         lock (DatabaseLock)
         {
-            Databases.Add(settings.ConnectionString);
+            Databases.Add(path);
         }
 
-        using var database = new SqlConnection(settings.ConnectionString);
+        var settings = new SqliteConnectionStringBuilder { DataSource = path, ForeignKeys = true };
+        using var database = new SqliteConnection(settings.ConnectionString);
         database.Open();
-        // Scenario fixtures supply explicit IDs; a sequence also permits generated IDs.
-        var schema = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "database", "schema.sql"));
-        if (useFixtureIds)
-        {
-            Execute(database, "CREATE SEQUENCE dbo.TestIds AS int START WITH 1000;");
-            schema = Regex.Replace(schema, @"\bId\s+INT\s+IDENTITY\s+PRIMARY KEY", "Id int DEFAULT NEXT VALUE FOR dbo.TestIds PRIMARY KEY", RegexOptions.IgnoreCase);
-        }
-        Execute(database, schema);
-        Execute(database, File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "database", "queries.sql")));
+        using var command = database.CreateCommand();
+        command.CommandText = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "database", "schema.sql"));
+        command.ExecuteNonQuery();
         return settings.ConnectionString;
-    }
-
-    private static void Execute(SqlConnection connection, string script)
-    {
-        foreach (var batch in Regex.Split(script, @"^GO\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase))
-        {
-            if (string.IsNullOrWhiteSpace(batch))
-            {
-                continue;
-            }
-
-            using var command = connection.CreateCommand();
-            command.CommandText = batch;
-            command.ExecuteNonQuery();
-        }
     }
 
     public static void Cleanup()
     {
-        SqlConnection.ClearAllPools();
-        foreach (var connectionString in Databases)
+        SqliteConnection.ClearAllPools();
+        foreach (var path in Databases)
         {
-            var settings = new SqlConnectionStringBuilder(connectionString);
-            var databaseName = settings.InitialCatalog;
-            settings.InitialCatalog = "master";
-            using var connection = new SqlConnection(settings.ConnectionString);
-            connection.Open();
-            using var command = connection.CreateCommand();
-            command.CommandText = $"ALTER DATABASE [{databaseName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{databaseName}]";
-            command.ExecuteNonQuery();
+            File.Delete(path);
+            File.Delete(path + "-wal");
+            File.Delete(path + "-shm");
         }
     }
 }

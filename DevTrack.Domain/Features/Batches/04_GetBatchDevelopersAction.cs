@@ -17,7 +17,7 @@ public sealed class GetBatchDevelopersAction(DbConnectionFactory connections, IL
         {
             await using var connection = connections.CreateConnection();
             var rows = (await connection.QueryAsync<BatchDeveloperRow>(new CommandDefinition(
-                "dbo.GetBatchDevelopers", new { BatchId = batchId }, commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken))).Select(row => new BatchAssignmentModel
+                DatabaseQueries.Get("GetBatchDevelopers"), new { BatchId = batchId }, commandType: CommandType.Text, cancellationToken: cancellationToken))).Select(row => new BatchAssignmentModel
                 {
                     DeveloperId = row.DeveloperId,
                     FullName = row.FullName,

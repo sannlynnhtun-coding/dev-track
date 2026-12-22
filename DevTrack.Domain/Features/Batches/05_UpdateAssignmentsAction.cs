@@ -1,4 +1,3 @@
-using System.Data;
 using Dapper;
 using DevTrack.Domain.Shared.Database;
 using DevTrack.Shared;
@@ -23,14 +22,36 @@ public sealed class UpdateAssignmentsAction(DbConnectionFactory connections, ILo
             }
 
             await using var connection = connections.CreateConnection();
-            var error = await connection.QuerySingleOrDefaultAsync<string>(new CommandDefinition(
-                "dbo.UpdateAssignments", new { BatchId = batchId, DeveloperIds = System.Text.Json.JsonSerializer.Serialize(selectedDeveloperIds) },
-                commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken));
-            if (error is not null)
+            await connection.OpenAsync(cancellationToken);
+            await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+            var exists = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
+                "SELECT EXISTS (SELECT 1 FROM TblBatches WHERE Id = @BatchId);",
+                new { BatchId = batchId }, transaction, cancellationToken: cancellationToken));
+            if (!exists)
             {
-                logger.LogWarning("ExecuteAsync => Assignment selection rejected. Reason={Reason}", error);
-                return Result.Failure(error);
+                logger.LogWarning("ExecuteAsync => Batch not found. BatchId={BatchId}", batchId);
+                return Result.Failure("Batch not found.");
             }
+
+            var developerCount = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
+                "SELECT COUNT(*) FROM TblDevelopers WHERE Id IN @DeveloperIds;",
+                new { DeveloperIds = selectedDeveloperIds }, transaction, cancellationToken: cancellationToken));
+            if (developerCount != selectedDeveloperIds.Count)
+            {
+                logger.LogWarning("ExecuteAsync => Choose distinct, existing developers.");
+                return Result.Failure("Choose distinct, existing developers.");
+            }
+
+            await connection.ExecuteAsync(new CommandDefinition(
+                "DELETE FROM TblBatchDevelopers WHERE BatchId = @BatchId;", new { BatchId = batchId },
+                transaction, cancellationToken: cancellationToken));
+            foreach (var developerId in selectedDeveloperIds)
+            {
+                await connection.ExecuteAsync(new CommandDefinition(
+                    "INSERT INTO TblBatchDevelopers (BatchId, DeveloperId) VALUES (@BatchId, @DeveloperId);",
+                    new { BatchId = batchId, DeveloperId = developerId }, transaction, cancellationToken: cancellationToken));
+            }
+            await transaction.CommitAsync(cancellationToken);
 
             logger.LogInformation("ExecuteAsync => Batch assignments updated. BatchId={BatchId}", batchId);
             return Result.Success("Batch assignments updated successfully.");

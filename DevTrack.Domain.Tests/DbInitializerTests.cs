@@ -2,7 +2,7 @@ using DevTrack.Database.Entities;
 
 namespace DevTrack.Domain.Tests;
 
-[Collection("SQL Server")]
+[Collection("SQLite")]
 public class DbInitializerTests
 {
     [Fact]

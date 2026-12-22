@@ -15,7 +15,7 @@ public sealed class GetPermissionsAction(DbConnectionFactory connections, ILogge
         {
             await using var connection = connections.CreateConnection();
             var permissions = await connection.QueryAsync<string>(new CommandDefinition(
-                "dbo.GetUserPermissions", new { UserId = userId }, commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken));
+                DatabaseQueries.Get("GetUserPermissions"), new { UserId = userId }, commandType: CommandType.Text, cancellationToken: cancellationToken));
             logger.LogInformation("ExecuteAsync => Permission lookup completed.");
             return permissions.ToArray();
         }

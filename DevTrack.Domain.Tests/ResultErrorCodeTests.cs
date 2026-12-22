@@ -4,7 +4,7 @@ using DevTrack.Shared.Security;
 
 namespace DevTrack.Domain.Tests;
 
-[Collection("SQL Server")]
+[Collection("SQLite")]
 public class ResultErrorCodeTests
 {
     [Fact]

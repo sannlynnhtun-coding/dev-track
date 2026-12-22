@@ -17,4 +17,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Features\**\Sql\*.sql" LogicalName="DevTrack.Queries.%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

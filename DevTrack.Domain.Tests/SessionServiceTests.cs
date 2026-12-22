@@ -13,7 +13,7 @@ using Microsoft.Extensions.Options;
 
 namespace DevTrack.Domain.Tests;
 
-[Collection("SQL Server")]
+[Collection("SQLite")]
 public class SessionServiceTests
 {
     [Fact]

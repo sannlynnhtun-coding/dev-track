@@ -27,4 +27,8 @@
     <ProjectReference Include="..\DevTrack.Domain\DevTrack.Domain.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="..\database\devtrack.seed.db" Link="Data\devtrack.seed.db"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

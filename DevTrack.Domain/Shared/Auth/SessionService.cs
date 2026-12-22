@@ -1,3 +1,4 @@
+using DevTrack.Domain.Shared.Database;
 using Dapper;
 using DevTrack.Database.Entities;
 using DevTrack.Shared.Security;
@@ -119,8 +120,8 @@ public sealed class SessionService(
         var now = DateTime.UtcNow;
         await using var connection = new DevTrack.Domain.Shared.Database.DbConnectionFactory(db).CreateConnection();
         var userId = await connection.QuerySingleOrDefaultAsync<int?>(new CommandDefinition(
-            "dbo.GetSessionUser", new { TokenHash = tokenHash, Now = now },
-            commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken));
+            DatabaseQueries.Get("GetSessionUser"), new { TokenHash = tokenHash, Now = now },
+            commandType: CommandType.Text, cancellationToken: cancellationToken));
 
         if (userId is null)
         {

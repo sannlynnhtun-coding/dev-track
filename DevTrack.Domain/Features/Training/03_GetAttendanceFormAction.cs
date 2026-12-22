@@ -18,8 +18,8 @@ public sealed class GetAttendanceFormAction(DbConnectionFactory connections, ILo
         {
             await using var connection = connections.CreateConnection();
             var dateState = await connection.QuerySingleAsync<AttendanceDateState>(new CommandDefinition(
-                "dbo.CheckAttendanceDate", new { BatchId = batchId, TrainingDate = date.ToDateTime(TimeOnly.MinValue) },
-                commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken));
+                DatabaseQueries.Get("CheckAttendanceDate"), new { BatchId = batchId, TrainingDate = date.ToDateTime(TimeOnly.MinValue) },
+                commandType: CommandType.Text, cancellationToken: cancellationToken));
             if (dateState == AttendanceDateState.Missing)
             {
                 logger.LogWarning("ExecuteAsync => Attendance date not found.");
@@ -27,8 +27,8 @@ public sealed class GetAttendanceFormAction(DbConnectionFactory connections, ILo
             }
 
             var rows = (await connection.QueryAsync<AttendanceFormRow>(new CommandDefinition(
-                "dbo.GetAttendanceForm", new { BatchId = batchId, TrainingDate = date.ToDateTime(TimeOnly.MinValue) },
-                commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken))).Select(row => new AttendanceMarkingModel
+                DatabaseQueries.Get("GetAttendanceForm"), new { BatchId = batchId, TrainingDate = date.ToDateTime(TimeOnly.MinValue) },
+                commandType: CommandType.Text, cancellationToken: cancellationToken))).Select(row => new AttendanceMarkingModel
                 {
                     DeveloperId = row.DeveloperId,
                     FullName = row.FullName,

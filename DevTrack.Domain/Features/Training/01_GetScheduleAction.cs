@@ -24,7 +24,7 @@ public sealed class GetScheduleAction(DbConnectionFactory connections, ILogger<G
 
             await using var connection = connections.CreateConnection();
             using var results = await connection.QueryMultipleAsync(new CommandDefinition(
-                "dbo.GetSchedule", new { BatchId = batchId, request.PageNumber, request.PageSize }, commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken));
+                DatabaseQueries.Get("GetSchedule"), new { BatchId = batchId, request.PageNumber, request.PageSize }, commandType: CommandType.Text, cancellationToken: cancellationToken));
             var totalCount = await results.ReadSingleAsync<int>();
             var rows = (await results.ReadAsync<ScheduleRow>()).Select(row => new TrainingCalendarResponse
                 {

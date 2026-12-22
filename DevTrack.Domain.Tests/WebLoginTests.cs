@@ -19,7 +19,7 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace DevTrack.Domain.Tests;
 
-[Collection("SQL Server")]
+[Collection("SQLite")]
 public class WebLoginTests
 {
     [Theory]

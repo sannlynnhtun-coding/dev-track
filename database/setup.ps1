@@ -1,15 +1,15 @@
 param(
-    [string]$Server = '.',
-    [ValidatePattern('^[A-Za-z][A-Za-z0-9_]{0,100}$')]
-    [string]$DatabaseName = 'DevTrackDevelopment'
+    [string]$DatabasePath = (Join-Path $PSScriptRoot '../DevTrack.Api/Data/devtrack.db')
 )
 
 $ErrorActionPreference = 'Stop'
-
-& sqlcmd -S $Server -E -C -b -d master -Q "IF DB_ID(N'$DatabaseName') IS NULL CREATE DATABASE [$DatabaseName];"
-if ($LASTEXITCODE -ne 0) { throw 'Database creation failed.' }
-
-foreach ($file in @('schema.sql', 'queries.sql')) {
-    & sqlcmd -S $Server -E -C -b -d $DatabaseName -i (Join-Path $PSScriptRoot $file)
-    if ($LASTEXITCODE -ne 0) { throw "Applying $file failed." }
+$DatabasePath = [System.IO.Path]::GetFullPath($DatabasePath)
+if (Test-Path -LiteralPath $DatabasePath) {
+    Write-Output "Existing database preserved: $DatabasePath"
+    return
 }
+
+$directory = Split-Path $DatabasePath -Parent
+New-Item -ItemType Directory -Path $directory -Force | Out-Null
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'devtrack.seed.db') -Destination $DatabasePath -ErrorAction Stop
+Write-Output "Local database ready: $DatabasePath"

@@ -1,7 +1,7 @@
 using System.Data;
 using Dapper;
 using DevTrack.Database.Entities;
-using Microsoft.Data.SqlClient;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace DevTrack.Domain.Shared.Database;
@@ -13,20 +13,28 @@ public sealed class DbConnectionFactory(DevTrackDbContext db)
         SqlMapper.AddTypeHandler(new DateOnlyHandler());
     }
 
-    public SqlConnection CreateConnection()
+    public SqliteConnection CreateConnection()
     {
-        return new SqlConnection(db.Database.GetConnectionString());
+        return new SqliteConnection(db.Database.GetConnectionString());
     }
 
     private sealed class DateOnlyHandler : SqlMapper.TypeHandler<DateOnly>
     {
-        public override DateOnly Parse(object value) => value is DateOnly date
-            ? date : DateOnly.FromDateTime((DateTime)value);
+        public override DateOnly Parse(object value)
+        {
+            return value switch
+            {
+                DateOnly date => date,
+                string text => DateOnly.Parse(text, System.Globalization.CultureInfo.InvariantCulture),
+                DateTime timestamp => DateOnly.FromDateTime(timestamp),
+                _ => throw new InvalidCastException("The query returned an unsupported date value.")
+            };
+        }
 
         public override void SetValue(IDbDataParameter parameter, DateOnly value)
         {
-            parameter.DbType = DbType.Date;
-            parameter.Value = value.ToDateTime(TimeOnly.MinValue);
+            parameter.DbType = DbType.String;
+            parameter.Value = value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
         }
     }
 }

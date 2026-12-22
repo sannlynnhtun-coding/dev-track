@@ -16,8 +16,8 @@ public sealed class GetDeveloperAction(DbConnectionFactory connections, ILogger<
         {
             await using var connection = connections.CreateConnection();
             using var results = await connection.QueryMultipleAsync(new CommandDefinition(
-                "dbo.GetDeveloperDetails", new { DeveloperId = id },
-                commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken));
+                DatabaseQueries.Get("GetDeveloperDetails"), new { DeveloperId = id },
+                commandType: CommandType.Text, cancellationToken: cancellationToken));
             var row = await results.ReadSingleOrDefaultAsync<DeveloperRow>();
             if (row is null)
             {

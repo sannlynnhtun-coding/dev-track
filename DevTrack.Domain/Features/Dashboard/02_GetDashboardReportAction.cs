@@ -15,7 +15,7 @@ public sealed class GetDashboardReportAction(DbConnectionFactory connections, IL
         {
             await using var connection = connections.CreateConnection();
             var rows = (await connection.QueryAsync<BatchSummaryRow>(new CommandDefinition(
-                "dbo.GetDashboardReport", null, commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken))).Select(row => row.ToResponse()).ToList();
+                DatabaseQueries.Get("GetDashboardReport"), null, commandType: CommandType.Text, cancellationToken: cancellationToken))).Select(row => row.ToResponse()).ToList();
             logger.LogInformation("ExecuteAsync => GetDashboardReport completed. Count={Count}", rows.Count);
             return Result<List<BatchSummaryModel>>.Success(rows);
         }

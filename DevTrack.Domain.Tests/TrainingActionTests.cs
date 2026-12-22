@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DevTrack.Domain.Tests;
 
-[Collection("SQL Server")]
+[Collection("SQLite")]
 public class TrainingActionTests
 {
     [Fact]

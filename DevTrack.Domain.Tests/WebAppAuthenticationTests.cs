@@ -17,7 +17,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace DevTrack.Domain.Tests;
 
-[Collection("SQL Server")]
+[Collection("SQLite")]
 public class WebAppAuthenticationTests
 {
     [Fact]

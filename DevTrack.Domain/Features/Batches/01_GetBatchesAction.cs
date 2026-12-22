@@ -23,7 +23,7 @@ public sealed class GetBatchesAction(DbConnectionFactory connections, ILogger<Ge
 
             await using var connection = connections.CreateConnection();
             using var results = await connection.QueryMultipleAsync(new CommandDefinition(
-                "dbo.GetBatches", new { request.PageNumber, request.PageSize }, commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken));
+                DatabaseQueries.Get("GetBatches"), new { request.PageNumber, request.PageSize }, commandType: CommandType.Text, cancellationToken: cancellationToken));
             var totalCount = await results.ReadSingleAsync<int>();
             var rows = (await results.ReadAsync<BatchListRow>()).Select(row => new BatchResponse
                 {

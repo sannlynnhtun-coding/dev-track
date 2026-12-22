@@ -12,7 +12,7 @@ using Microsoft.Extensions.Configuration;
 
 namespace DevTrack.Domain.Tests;
 
-[Collection("SQL Server")]
+[Collection("SQLite")]
 public class ApiAuthenticationTests
 {
     [Theory]

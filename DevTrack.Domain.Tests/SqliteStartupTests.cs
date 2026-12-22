@@ -14,11 +14,11 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace DevTrack.Domain.Tests;
 
-[Collection("SQL Server")]
-public class SqlServerStartupTests
+[Collection("SQLite")]
+public class SqliteStartupTests
 {
     [Fact]
-    public async Task Startup_UsesSqlServerAccountsAndPreservesChangesAcrossRestarts()
+    public async Task Startup_UsesSqliteAccountsAndPreservesChangesAcrossRestarts()
     {
         var databasePath = Path.Combine(Path.GetTempPath(), $"devtrack-test-{Guid.NewGuid():N}");
         var connectionString = TestDbContextFactory.CreateDatabase();
@@ -45,7 +45,7 @@ public class SqlServerStartupTests
 
                 using var scope = factory.Services.CreateScope();
                 var db = scope.ServiceProvider.GetRequiredService<DevTrackDbContext>();
-                Assert.True(db.Database.IsSqlServer());
+                Assert.True(db.Database.IsSqlite());
                 Assert.Equal(2, await db.TblUsers.CountAsync());
                 Assert.Equal(2, await db.TblRoles.CountAsync());
                 var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(adminToken)));
@@ -86,13 +86,52 @@ public class SqlServerStartupTests
         }
     }
 
+    [Fact]
+    public async Task FirstStartup_CopiesSnapshotAndPreservesRuntimeDataOnRestart()
+    {
+        var databasePath = Path.Combine(Path.GetTempPath(), $"devtrack-snapshot-{Guid.NewGuid():N}.db");
+        var connectionString = new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder
+        {
+            DataSource = databasePath, ForeignKeys = true, Pooling = false
+        }.ConnectionString;
+        try
+        {
+            await using (var factory = CreateFactory(databasePath, connectionString))
+            {
+                using var client = factory.CreateClient();
+                await LoginAsync(client, "admin", "admin@123");
+                using var scope = factory.Services.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<DevTrackDbContext>();
+                Assert.Equal(8, await db.TblDevelopers.CountAsync());
+                Assert.Equal(2, await db.TblBatches.CountAsync());
+                Assert.Equal(12, await db.TblAttendanceRecords.CountAsync());
+                db.TblDevelopers.Add(new TblDevelopers { FullName = "Runtime developer" });
+                await db.SaveChangesAsync();
+            }
+            await using (var factory = CreateFactory(databasePath, connectionString))
+            {
+                using var client = factory.CreateClient();
+                using var scope = factory.Services.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<DevTrackDbContext>();
+                Assert.Equal(9, await db.TblDevelopers.CountAsync());
+            }
+        }
+        finally
+        {
+            File.Delete(databasePath);
+            File.Delete(databasePath + "-wal");
+            File.Delete(databasePath + "-shm");
+            File.Delete(databasePath + ".key");
+        }
+    }
+
     private static WebApplicationFactory<ApiAssemblyMarker> CreateFactory(string databasePath, string connectionString)
     {
         return ApiAuthenticationTests.CreateFactory().WithWebHostBuilder(builder =>
             builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
-                                        ["AccessToken:SigningKey"] = "",
+                    ["AccessToken:SigningKey"] = "",
                     ["AccessToken:KeyFile"] = databasePath + ".key",
                     ["ConnectionStrings:DefaultConnection"] = connectionString
                 })));

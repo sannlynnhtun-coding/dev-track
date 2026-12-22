@@ -1,4 +1,3 @@
-using System.Data;
 using Dapper;
 using DevTrack.Domain.Shared.Database;
 using DevTrack.Shared;
@@ -21,9 +20,11 @@ public sealed class MarkAttendanceAction(DbConnectionFactory connections, ILogge
                 return Result.Failure("An attendance request is required.");
             }
             await using var connection = connections.CreateConnection();
+            await connection.OpenAsync(cancellationToken);
+            await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
             var dateState = await connection.QuerySingleAsync<AttendanceDateState>(new CommandDefinition(
-                "dbo.CheckAttendanceDate", new { request.BatchId, TrainingDate = request.TrainingDate.ToDateTime(TimeOnly.MinValue) },
-                commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken));
+                DatabaseQueries.Get("CheckAttendanceDate"), new { request.BatchId, TrainingDate = request.TrainingDate.ToDateTime(TimeOnly.MinValue) },
+                transaction: transaction, cancellationToken: cancellationToken));
             if (dateState != AttendanceDateState.Required)
             {
                 var reason = dateState == AttendanceDateState.Missing ? "Date not found in calendar." : "Attendance can only be marked on class days.";
@@ -39,15 +40,30 @@ public sealed class MarkAttendanceAction(DbConnectionFactory connections, ILogge
                 return Result.Failure(reason);
             }
 
-            var error = await connection.QuerySingleOrDefaultAsync<string>(new CommandDefinition(
-                "dbo.MarkAttendance", new { request.BatchId, TrainingDate = request.TrainingDate.ToDateTime(TimeOnly.MinValue),
-                    Markings = System.Text.Json.JsonSerializer.Serialize(request.Markings) },
-                commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken));
-            if (error is not null)
+            var roster = (await connection.QueryAsync<int>(new CommandDefinition(
+                "SELECT DeveloperId FROM TblBatchDevelopers WHERE BatchId = @BatchId;",
+                new { request.BatchId }, transaction, cancellationToken: cancellationToken))).ToHashSet();
+            var submittedIds = request.Markings.Select(mark => mark.DeveloperId).ToHashSet();
+            if (submittedIds.Count != request.Markings.Count || !roster.SetEquals(submittedIds))
             {
-                logger.LogWarning("ExecuteAsync => Attendance rejected. Reason={Reason}", error);
-                return Result.Failure(error);
+                const string reason = "Submit exactly one mark for each developer assigned to the batch.";
+                logger.LogWarning("ExecuteAsync => Attendance rejected. Reason={Reason}", reason);
+                return Result.Failure(reason);
             }
+
+            // The write transaction serializes roster checks and replacement across connections.
+            var parameters = new { request.BatchId, TrainingDate = request.TrainingDate.ToString("yyyy-MM-dd"), DeveloperIds = submittedIds.ToArray() };
+            await connection.ExecuteAsync(new CommandDefinition(
+                "DELETE FROM TblAttendanceRecords WHERE BatchId = @BatchId AND TrainingDate = @TrainingDate AND DeveloperId NOT IN @DeveloperIds;",
+                parameters, transaction, cancellationToken: cancellationToken));
+            foreach (var mark in request.Markings)
+            {
+                await connection.ExecuteAsync(new CommandDefinition(
+                    DatabaseQueries.Get("SaveAttendance"),
+                    new { request.BatchId, parameters.TrainingDate, mark.DeveloperId, mark.Status, mark.Remark },
+                    transaction, cancellationToken: cancellationToken));
+            }
+            await transaction.CommitAsync(cancellationToken);
 
             logger.LogInformation("ExecuteAsync => Attendance marked. BatchId={BatchId}, Date={Date}", request.BatchId, request.TrainingDate);
             return Result.Success("Attendance marked successfully.");

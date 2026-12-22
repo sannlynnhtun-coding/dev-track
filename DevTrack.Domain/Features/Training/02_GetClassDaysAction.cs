@@ -15,7 +15,7 @@ public sealed class GetClassDaysAction(DbConnectionFactory connections, ILogger<
         {
             await using var connection = connections.CreateConnection();
             var rows = (await connection.QueryAsync<DateOnly>(new CommandDefinition(
-                "dbo.GetClassDays", new { BatchId = batchId }, commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken))).ToList();
+                DatabaseQueries.Get("GetClassDays"), new { BatchId = batchId }, commandType: CommandType.Text, cancellationToken: cancellationToken))).ToList();
             logger.LogInformation("ExecuteAsync => GetClassDays completed. Count={Count}", rows.Count);
             return Result<List<DateOnly>>.Success(rows);
         }

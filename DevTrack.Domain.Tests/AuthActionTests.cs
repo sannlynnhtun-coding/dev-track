@@ -6,7 +6,7 @@ using DevTrack.Shared.Security;
 
 namespace DevTrack.Domain.Tests;
 
-[Collection("SQL Server")]
+[Collection("SQLite")]
 public class AuthActionTests
 {
     [Fact]
@@ -20,6 +20,7 @@ public class AuthActionTests
 
         var user = await service.LoginAsync("admin", "admin@123");
         Assert.NotNull(user);
+        Assert.NotNull(await service.LoginAsync("ADMIN", "admin@123"));
         Assert.Equal(2, db.TblUsers.Count());
         Assert.Equal(2, db.TblRoles.Count());
         Assert.Equal(Permissions.All.Length, db.TblPermissions.Count());
