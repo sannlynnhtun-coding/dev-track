@@ -55,6 +55,10 @@ public static class FeatureManager
         services.AddScoped<LogoutAction>();
         services.AddScoped<GetHealthAction>();
 
+        services.AddScoped<DevTrack.Features.TrainingManagement.Calendar.CalendarModuleService>();
+        services.AddScoped<DevTrack.Features.TrainingManagement.Calendar.GetCalendarDayAction>();
+        services.AddScoped<DevTrack.Features.TrainingManagement.Calendar.UpdateCalendarDayAction>();
+
         return services;
     }
 }

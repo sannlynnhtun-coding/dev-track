@@ -91,6 +91,11 @@ try
     builder.Services.AddScoped<TrainingModuleService>();
     builder.Services.AddScoped<MarkAttendanceApiAction>();
 
+    builder.Services.AddScoped<DevTrack.WebApp.Features.Calendar.CalendarApiClient>();
+    builder.Services.AddScoped<DevTrack.WebApp.Features.Calendar.CalendarModuleService>();
+    builder.Services.AddScoped<DevTrack.WebApp.Features.Calendar.GetCalendarDayAction>();
+    builder.Services.AddScoped<DevTrack.WebApp.Features.Calendar.UpdateCalendarDayAction>();
+
     var app = builder.Build();
     app.UseSerilogRequestLogging();
 
